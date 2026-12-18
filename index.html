@@ -993,6 +993,11 @@
       border-radius: 50%;
     }
 
+    .drag-handle { cursor: grab; user-select: none; font-size: 1.15rem; color: var(--text-muted); padding: 2px 4px; }
+    .drag-handle:active { cursor: grabbing; }
+    .activity-item.is-dragging { opacity: 0.45; }
+    .activity-item.drop-before { box-shadow: 0 -4px 0 0 var(--blue); }
+    .activity-item.drop-after { box-shadow: 0 4px 0 0 var(--blue); }
     .activity-memo-row { margin-top: 8px; }
     .memo-input { width: 100%; min-width: 160px; font-size: 0.84rem; padding: 6px 9px; }
     .reflection-textarea { width: 100%; min-height: 160px; resize: vertical; line-height: 1.6; box-sizing: border-box; }
@@ -2145,6 +2150,10 @@
       /**
        * Render E: Activity Editor List (Full render on add/remove/reorder/preset/lang change)
        */
+      function dragTitle() {
+        return ({ ja: 'ドラッグして並べ替え', 'pt-BR': 'Arraste para reordenar', es: 'Arrastre para reordenar' })[state.lang] || 'ドラッグして並べ替え';
+      }
+
       function renderActivityList() {
         const t = I18N[state.lang];
         const sched = computeSchedule();
@@ -2162,6 +2171,7 @@
           return `
             <div class="activity-item ${act.locked ? 'is-locked-card' : ''}" data-id="${act.id}" style="border-left-color: ${cat.color};">
               <div class="activity-top-row">
+                <span class="drag-handle" draggable="true" title="${escapeHtml(dragTitle())}" aria-hidden="true">⠿</span>
                 <span class="activity-order-badge">#${idx + 1}</span>
                 <input type="text" class="activity-name-input" data-field="name" value="${escapeHtml(act.name)}" aria-label="${escapeHtml(t.thName)}">
                 <select class="activity-type-select" data-field="type" aria-label="${escapeHtml(t.thType)}">
@@ -3204,6 +3214,53 @@
             renderProgramTable();
             updateVisuals();
           }
+        });
+
+        // Drag & drop reordering (handle only, so inputs and sliders keep working)
+        let dragId = null;
+        const clearDropMarks = () => actList.querySelectorAll('.drop-before, .drop-after').forEach(el => el.classList.remove('drop-before', 'drop-after'));
+        const dropTarget = (e) => {
+          const card = e.target.closest('.activity-item');
+          if (!card || !dragId || card.dataset.id === dragId) return null;
+          const rect = card.getBoundingClientRect();
+          return { card, after: e.clientY > rect.top + rect.height / 2 };
+        };
+        actList.addEventListener('dragstart', (e) => {
+          if (!e.target.classList || !e.target.classList.contains('drag-handle')) return;
+          const card = e.target.closest('.activity-item');
+          dragId = card.dataset.id;
+          e.dataTransfer.effectAllowed = 'move';
+          e.dataTransfer.setData('text/plain', dragId);
+          e.dataTransfer.setDragImage(card, 20, 20);
+          card.classList.add('is-dragging');
+        });
+        actList.addEventListener('dragover', (e) => {
+          if (!dragId) return;
+          e.preventDefault();
+          clearDropMarks();
+          const tgt = dropTarget(e);
+          if (tgt) tgt.card.classList.add(tgt.after ? 'drop-after' : 'drop-before');
+        });
+        actList.addEventListener('drop', (e) => {
+          if (!dragId) return;
+          e.preventDefault();
+          const tgt = dropTarget(e);
+          const from = state.activities.findIndex(a => a.id === dragId);
+          dragId = null;
+          clearDropMarks();
+          if (!tgt || from < 0) return;
+          const [moved] = state.activities.splice(from, 1);
+          const to = state.activities.findIndex(a => a.id === tgt.card.dataset.id) + (tgt.after ? 1 : 0);
+          state.activities.splice(to, 0, moved);
+          markCustomPattern();
+          renderActivityList();
+          renderProgramTable();
+          updateVisuals();
+        });
+        actList.addEventListener('dragend', () => {
+          dragId = null;
+          clearDropMarks();
+          actList.querySelectorAll('.is-dragging').forEach(el => el.classList.remove('is-dragging'));
         });
 
         // Add Activity button
