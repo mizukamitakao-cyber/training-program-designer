@@ -1194,6 +1194,7 @@
           <option value="pt-BR">Português (BR)</option>
           <option value="es">Español</option>
         </select>
+        <button type="button" id="btn-cloud" class="btn btn-header" style="display:none"></button>
         <button type="button" id="btn-timer" class="btn btn-header" aria-expanded="false" aria-controls="timer-panel">⏱ タイマー</button>
         <button type="button" id="btn-save" class="btn btn-header">保存</button>
         <button type="button" id="btn-load" class="btn btn-header">再開</button>
@@ -2039,6 +2040,7 @@
         document.getElementById('training-title').placeholder = t.titlePlaceholder;
         document.getElementById('btn-save').textContent = t.btnSave;
         document.getElementById('btn-load').textContent = t.btnLoad;
+        renderCloudButton();
         document.getElementById('btn-reset').textContent = t.btnReset;
 
         document.getElementById('ui-sec-basic').textContent = t.secBasic;
@@ -2611,20 +2613,87 @@
       /* ========================================================================
          8. Save / Load / Reset / Clipboard / Download
          ======================================================================== */
-      function saveToStorage() {
+      function buildPayload() {
+        return {
+          lang: state.lang,
+          title: state.title,
+          totalMinutes: state.totalMinutes,
+          startTime: state.startTime,
+          pattern: state.pattern,
+          activities: state.activities
+        };
+      }
+
+      function applyData(data) {
+        if (data.lang && I18N[data.lang]) state.lang = data.lang;
+        state.title = typeof data.title === 'string' ? data.title : '';
+        state.totalMinutes = Number(data.totalMinutes) > 0 ? Number(data.totalMinutes) : 180;
+        state.startTime = data.startTime || '09:00';
+        state.pattern = data.pattern || 'custom';
+        state.activities = Array.isArray(data.activities) ? data.activities.map(a => ({
+          id: a.id || nextId(),
+          name: a.name || '',
+          presetNames: a.presetNames || null,
+          customNameEdited: Boolean(a.customNameEdited),
+          type: CATEGORY_MAP[a.type] ? a.type : 'other',
+          minutes: Math.max(0, Number(a.minutes) || 0),
+          locked: Boolean(a.locked),
+          objective: a.objective || ''
+        })) : [];
+        renderAll();
+      }
+
+      /* ---- Cloud sync (Firebase; API is provided by the module script at the end of <body>) ---- */
+      const CLOUD_T = {
+        ja: { login: '☁ Googleでログイン', logout: (n) => `☁ ${n}（ログアウト）`, savedCloud: 'クラウドにも保存しました。', loadedCloud: 'クラウドのデータを読み込みました。', noCloud: 'クラウドに保存データがありません。', fail: 'クラウド通信に失敗しました: ' },
+        'pt-BR': { login: '☁ Entrar com Google', logout: (n) => `☁ ${n} (sair)`, savedCloud: 'Salvo também na nuvem.', loadedCloud: 'Dados da nuvem carregados.', noCloud: 'Não há dados salvos na nuvem.', fail: 'Falha na comunicação com a nuvem: ' },
+        es: { login: '☁ Iniciar sesión con Google', logout: (n) => `☁ ${n} (salir)`, savedCloud: 'Guardado también en la nube.', loadedCloud: 'Datos de la nube cargados.', noCloud: 'No hay datos guardados en la nube.', fail: 'Error de comunicación con la nube: ' }
+      };
+      const cloud = { user: null, ready: false };
+      const ct = () => CLOUD_T[state.lang] || CLOUD_T.ja;
+
+      function renderCloudButton() {
+        const btn = document.getElementById('btn-cloud');
+        btn.style.display = cloud.ready ? '' : 'none';
+        btn.textContent = cloud.user ? ct().logout(cloud.user.displayName || cloud.user.email || '') : ct().login;
+      }
+
+      async function loadFromCloud(silent) {
         try {
-          const payload = {
-            lang: state.lang,
-            title: state.title,
-            totalMinutes: state.totalMinutes,
-            startTime: state.startTime,
-            pattern: state.pattern,
-            activities: state.activities
-          };
+          const data = await window.tpdCloud.load();
+          if (!data) {
+            if (!silent) showToast(ct().noCloud, true);
+            return false;
+          }
+          applyData(data);
+          showToast(ct().loadedCloud);
+          return true;
+        } catch (err) {
+          showToast(ct().fail + (err && err.message ? err.message : err), true);
+          return false;
+        }
+      }
+
+      window.addEventListener('tpd-cloud-auth', async (e) => {
+        cloud.ready = true;
+        const wasSignedIn = Boolean(cloud.user);
+        cloud.user = e.detail.user;
+        renderCloudButton();
+        if (cloud.user && !wasSignedIn) await loadFromCloud(true);
+      });
+
+      function saveToStorage() {
+        const payload = buildPayload();
+        try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
           showToast(I18N[state.lang].toastSaved);
         } catch (err) {
           showToast(String(err), true);
+        }
+        if (cloud.user) {
+          window.tpdCloud.save(payload)
+            .then(() => showToast(ct().savedCloud))
+            .catch(err => showToast(ct().fail + (err && err.message ? err.message : err), true));
         }
       }
 
@@ -2635,24 +2704,7 @@
             if (!silent) showToast(I18N[state.lang].toastNoSave, true);
             return false;
           }
-          const data = JSON.parse(raw);
-          if (data.lang && I18N[data.lang]) state.lang = data.lang;
-          state.title = typeof data.title === 'string' ? data.title : '';
-          state.totalMinutes = Number(data.totalMinutes) > 0 ? Number(data.totalMinutes) : 180;
-          state.startTime = data.startTime || '09:00';
-          state.pattern = data.pattern || 'custom';
-          state.activities = Array.isArray(data.activities) ? data.activities.map(a => ({
-            id: a.id || nextId(),
-            name: a.name || '',
-            presetNames: a.presetNames || null,
-            customNameEdited: Boolean(a.customNameEdited),
-            type: CATEGORY_MAP[a.type] ? a.type : 'other',
-            minutes: Math.max(0, Number(a.minutes) || 0),
-            locked: Boolean(a.locked),
-            objective: a.objective || ''
-          })) : [];
-
-          renderAll();
+          applyData(JSON.parse(raw));
           if (!silent) showToast(I18N[state.lang].toastLoaded);
           return true;
         } catch (err) {
@@ -2756,7 +2808,16 @@
         });
 
         document.getElementById('btn-save').addEventListener('click', saveToStorage);
-        document.getElementById('btn-load').addEventListener('click', () => loadFromStorage(false));
+        document.getElementById('btn-load').addEventListener('click', () => {
+          if (cloud.user) loadFromCloud(false); else loadFromStorage(false);
+        });
+        document.getElementById('btn-cloud').addEventListener('click', async () => {
+          try {
+            if (cloud.user) await window.tpdCloud.signOut(); else await window.tpdCloud.signIn();
+          } catch (err) {
+            showToast(ct().fail + (err && err.message ? err.message : err), true);
+          }
+        });
         document.getElementById('btn-reset').addEventListener('click', () => {
           const t = I18N[state.lang];
           openConfirmModal(t.modalConfirmTitle, t.modalResetMsg, resetState);
@@ -3224,6 +3285,35 @@
 
       init();
     })();
+  </script>
+  <script type="module">
+    import { firebaseConfig } from './firebase-config.js';
+    const configured = firebaseConfig && firebaseConfig.apiKey && !String(firebaseConfig.apiKey).startsWith('YOUR_');
+    if (configured) {
+      const V = '10.14.1';
+      const base = `https://www.gstatic.com/firebasejs/${V}`;
+      const [{ initializeApp }, A, F] = await Promise.all([
+        import(`${base}/firebase-app.js`),
+        import(`${base}/firebase-auth.js`),
+        import(`${base}/firebase-firestore.js`)
+      ]);
+      const app = initializeApp(firebaseConfig);
+      const auth = A.getAuth(app);
+      const db = F.getFirestore(app);
+      const ref = () => F.doc(db, 'users', auth.currentUser.uid, 'programs', 'main');
+      window.tpdCloud = {
+        signIn: () => A.signInWithPopup(auth, new A.GoogleAuthProvider()),
+        signOut: () => A.signOut(auth),
+        save: (payload) => F.setDoc(ref(), { data: JSON.stringify(payload), updatedAt: F.serverTimestamp() }),
+        load: async () => {
+          const snap = await F.getDoc(ref());
+          return snap.exists() ? JSON.parse(snap.data().data) : null;
+        }
+      };
+      A.onAuthStateChanged(auth, (user) => {
+        window.dispatchEvent(new CustomEvent('tpd-cloud-auth', { detail: { user } }));
+      });
+    }
   </script>
 </body>
 </html>
