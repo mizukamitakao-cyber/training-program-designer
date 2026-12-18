@@ -1113,6 +1113,14 @@
       color: var(--text-secondary);
     }
 
+    .saved-list { max-height: 60vh; overflow: auto; display: flex; flex-direction: column; gap: 8px; }
+    .saved-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--border-color); border-radius: var(--radius-sm); }
+    .saved-row.is-current { border-color: var(--blue); background: var(--bg-subtle); }
+    .saved-info { flex: 1; min-width: 0; }
+    .saved-name { font-weight: 700; font-size: 0.92rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .saved-meta { font-size: 0.76rem; color: var(--text-muted); }
+    .saved-empty { color: var(--text-muted); font-size: 0.88rem; padding: 12px 0; }
+
     .modal-actions {
       display: flex;
       justify-content: flex-end;
@@ -1201,7 +1209,9 @@
         </select>
         <button type="button" id="btn-cloud" class="btn btn-header" style="display:none"></button>
         <button type="button" id="btn-timer" class="btn btn-header" aria-expanded="false" aria-controls="timer-panel">⏱ タイマー</button>
+        <button type="button" id="btn-new" class="btn btn-header">新規作成</button>
         <button type="button" id="btn-save" class="btn btn-header">保存</button>
+        <button type="button" id="btn-saveas" class="btn btn-header">別名で保存</button>
         <button type="button" id="btn-load" class="btn btn-header">再開</button>
         <button type="button" id="btn-reset" class="btn btn-header-danger">リセット</button>
       </div>
@@ -1436,6 +1446,16 @@
   <div class="timeline-tooltip" id="timeline-tooltip" role="tooltip" aria-hidden="true"></div>
 
   <!-- Custom Confirmation Modal (No window.confirm) -->
+  <div class="modal-backdrop" id="list-modal" role="dialog" aria-modal="true" aria-labelledby="list-modal-title" style="z-index:250;">
+    <div class="modal-box" style="max-width:600px;">
+      <h3 class="modal-title" id="list-modal-title">保存済みの研修</h3>
+      <div class="saved-list" id="saved-list"></div>
+      <div class="modal-actions" style="margin-top:14px;">
+        <button type="button" id="list-close" class="btn btn-secondary">閉じる</button>
+      </div>
+    </div>
+  </div>
+
   <div class="modal-backdrop" id="confirm-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
     <div class="modal-box">
       <h3 class="modal-title" id="modal-title">確認</h3>
@@ -1933,7 +1953,8 @@
             minutes: mins,
             locked: false,
             objective: '',
-            memo: ''
+            memo: '',
+            planMemo: ''
           };
         });
 
@@ -2178,8 +2199,8 @@
                 </div>
               </div>
               <div class="activity-memo-row">
-                <input type="text" class="memo-input" data-field="memo"
-                  value="${escapeHtml(act.memo)}" placeholder="${escapeHtml(rt().memoPlaceholder)}" aria-label="${escapeHtml(rt().thMemo)}">
+                <input type="text" class="memo-input" data-field="planMemo"
+                  value="${escapeHtml(act.planMemo)}" placeholder="${escapeHtml(rt().planPlaceholder)}" aria-label="${escapeHtml(rt().planMemo)}">
               </div>
             </div>
           `;
@@ -2579,8 +2600,9 @@
 
           const actLines = sched.items.map(a => {
             const obj = a.objective.trim() || el.objectiveNone;
+            const planLine = (a.planMemo || '').trim() ? `\n   - ${rt().planMemo}: ${a.planMemo.trim()}` : '';
             const memoLine = (a.memo || '').trim() ? `\n   - ${rt().thMemo}: ${a.memo.trim()}` : '';
-            return `${a.order}. [${a.startStr}-${a.endStr} / ${a.minutes}${t.unitMin}] ${a.name} (${t.categories[a.type]})\n   - ${t.thObjective}: ${obj}${memoLine}`;
+            return `${a.order}. [${a.startStr}-${a.endStr} / ${a.minutes}${t.unitMin}] ${a.name} (${t.categories[a.type]})\n   - ${t.thObjective}: ${obj}${planLine}${memoLine}`;
           }).join('\n');
 
           out = [
@@ -2602,7 +2624,7 @@
           ].join('\n');
         } else if (state.exportTab === 'markdown') {
           const rows = sched.items.map(a =>
-            `| ${a.startStr} | ${a.endStr} | ${a.minutes}${t.unitMin} | ${a.name.replace(/\|/g, '\\|')} | ${t.categories[a.type]} | ${(a.objective || '').replace(/\|/g, '\\|')} | ${(a.memo || '').replace(/\|/g, '\\|').replace(/\n/g, ' ')} |`
+            `| ${a.startStr} | ${a.endStr} | ${a.minutes}${t.unitMin} | ${a.name.replace(/\|/g, '\\|')} | ${t.categories[a.type]} | ${(a.objective || '').replace(/\|/g, '\\|')} | ${(a.planMemo || '').replace(/\|/g, '\\|').replace(/\n/g, ' ')} | ${(a.memo || '').replace(/\|/g, '\\|').replace(/\n/g, ' ')} |`
           ).join('\n');
 
           out = [
@@ -2613,14 +2635,14 @@
             `- **${el.allocatedTime}**: ${sched.allocated}${t.unitMin} (${diffText})`,
             `- **${el.participatoryRatio}**: ${sched.participatoryPct}%`,
             '',
-            `| ${t.thStart} | ${t.thEnd} | ${t.thDuration} | ${t.thName} | ${t.thType} | ${t.thObjective} | ${rt().thMemo} |`,
-            `| --- | --- | ---: | --- | --- | --- | --- |`,
+            `| ${t.thStart} | ${t.thEnd} | ${t.thDuration} | ${t.thName} | ${t.thType} | ${t.thObjective} | ${rt().planMemo} | ${rt().thMemo} |`,
+            `| --- | --- | ---: | --- | --- | --- | --- | --- |`,
             rows,
             ...(state.reflection.trim() ? ['', `## ${rt().sec}`, '', state.reflection.trim()] : [])
           ].join('\n');
         } else if (state.exportTab === 'csv') {
           const csvEscape = (v) => `"${String(v || '').replace(/"/g, '""')}"`;
-          const header = [rt().date, t.thStart, t.thEnd, t.thDuration, t.thName, t.thType, t.thObjective, rt().thMemo].map(csvEscape).join(',');
+          const header = [rt().date, t.thStart, t.thEnd, t.thDuration, t.thName, t.thType, t.thObjective, rt().planMemo, rt().thMemo].map(csvEscape).join(',');
           const rows = sched.items.map(a => [
             state.sessionDate,
             a.startStr,
@@ -2629,6 +2651,7 @@
             a.name,
             t.categories[a.type],
             a.objective,
+            a.planMemo,
             a.memo
           ].map(csvEscape).join(','));
           out = [header, ...rows].join('\n');
@@ -2655,13 +2678,15 @@
          8. Save / Load / Reset / Clipboard / Download
          ======================================================================== */
       const REFL_T = {
-        ja: { date: '実施年月日', sec: '振り返りメモ', placeholder: '実施中の気づき、うまくいった点、改善点、次回への申し送りなど', thMemo: '実施メモ', memoPlaceholder: '例：時間超過、盛り上がった', none: '（未入力）' },
-        'pt-BR': { date: 'Data de realização', sec: 'Notas de reflexão', placeholder: 'Observações durante a aplicação, pontos positivos, melhorias, recomendações para a próxima vez…', thMemo: 'Notas', memoPlaceholder: 'Ex.: estourou o tempo, boa participação', none: '(vazio)' },
-        es: { date: 'Fecha de realización', sec: 'Notas de reflexión', placeholder: 'Observaciones durante la sesión, aciertos, mejoras, recomendaciones para la próxima vez…', thMemo: 'Notas', memoPlaceholder: 'Ej.: se excedió el tiempo, buena participación', none: '(vacío)' }
+        ja: { date: '実施年月日', sec: '振り返りメモ', placeholder: '実施中の気づき、うまくいった点、改善点、次回への申し送りなど', thMemo: '実施メモ', memoPlaceholder: '例：時間超過、盛り上がった', planMemo: '計画メモ', planPlaceholder: '計画メモ（例：狙い、準備物、進め方の注意点）', none: '（未入力）' },
+        'pt-BR': { date: 'Data de realização', sec: 'Notas de reflexão', placeholder: 'Observações durante a aplicação, pontos positivos, melhorias, recomendações para a próxima vez…', thMemo: 'Notas de execução', memoPlaceholder: 'Ex.: estourou o tempo, boa participação', planMemo: 'Notas de planejamento', planPlaceholder: 'Notas de planejamento (ex.: objetivo, materiais, cuidados)', none: '(vazio)' },
+        es: { date: 'Fecha de realización', sec: 'Notas de reflexión', placeholder: 'Observaciones durante la sesión, aciertos, mejoras, recomendaciones para la próxima vez…', thMemo: 'Notas de ejecución', memoPlaceholder: 'Ej.: se excedió el tiempo, buena participación', planMemo: 'Notas de planificación', planPlaceholder: 'Notas de planificación (ej.: objetivo, materiales, precauciones)', none: '(vacío)' }
       };
       function rt() { return REFL_T[state.lang] || REFL_T.ja; }
       function renderReflectionLabels() {
         const r = rt();
+        document.getElementById('btn-saveas').textContent = lt().saveAs;
+        document.getElementById('btn-new').textContent = lt().newBtn;
         document.getElementById('ui-lbl-date').textContent = r.date;
         document.getElementById('ui-sec-reflection').textContent = r.sec;
         document.getElementById('nav-reflection').textContent = r.sec;
@@ -2699,7 +2724,8 @@
           minutes: Math.max(0, Number(a.minutes) || 0),
           locked: Boolean(a.locked),
           objective: a.objective || '',
-          memo: a.memo || ''
+          memo: a.memo || '',
+          planMemo: a.planMemo || ''
         })) : [];
         renderAll();
       }
@@ -2719,20 +2745,120 @@
         btn.textContent = cloud.user ? ct().logout(cloud.user.displayName || cloud.user.email || '') : ct().login;
       }
 
-      async function loadFromCloud(silent) {
+      /* ---- Multiple saved programs (local + cloud) ---- */
+      const PROGRAMS_KEY = 'tpd_programs_v2';
+      const LAST_KEY = 'tpd_last_program_id';
+      const LIST_T = {
+        ja: { newBtn: '新規作成', newMsg: '空の状態から新しい研修を作成します。保存していない編集内容は失われます。', dup: '複製', copySuffix: '（コピー）', duplicated: (n) => `「${n}」を複製しました。`, saveAs: '別名で保存', listTitle: '保存済みの研修', close: '閉じる', empty: '保存された研修はありません。', open: '開く', del: '削除', untitled: '（無題）', updated: '更新', date: '実施日', cur: '編集中', here: '端末', delMsg: (n) => `「${n}」を削除します。この操作は元に戻せません。`, saved: (n) => `「${n}」を保存しました。`, opened: (n) => `「${n}」を開きました。`, deleted: '削除しました。' },
+        'pt-BR': { newBtn: 'Novo', newMsg: 'Criar um novo treinamento em branco. Alterações não salvas serão perdidas.', dup: 'Duplicar', copySuffix: ' (cópia)', duplicated: (n) => `"${n}" duplicado.`, saveAs: 'Salvar como…', listTitle: 'Treinamentos salvos', close: 'Fechar', empty: 'Nenhum treinamento salvo.', open: 'Abrir', del: 'Excluir', untitled: '(sem título)', updated: 'Atualizado', date: 'Realização', cur: 'em edição', here: 'dispositivo', delMsg: (n) => `Excluir "${n}"? Esta ação não pode ser desfeita.`, saved: (n) => `"${n}" salvo.`, opened: (n) => `"${n}" aberto.`, deleted: 'Excluído.' },
+        es: { newBtn: 'Nuevo', newMsg: 'Crear una nueva formación en blanco. Los cambios no guardados se perderán.', dup: 'Duplicar', copySuffix: ' (copia)', duplicated: (n) => `"${n}" duplicado.`, saveAs: 'Guardar como…', listTitle: 'Formaciones guardadas', close: 'Cerrar', empty: 'No hay formaciones guardadas.', open: 'Abrir', del: 'Eliminar', untitled: '(sin título)', updated: 'Actualizado', date: 'Realización', cur: 'en edición', here: 'dispositivo', delMsg: (n) => `¿Eliminar "${n}"? Esta acción no se puede deshacer.`, saved: (n) => `"${n}" guardado.`, opened: (n) => `"${n}" abierto.`, deleted: 'Eliminado.' }
+      };
+      const lt = () => LIST_T[state.lang] || LIST_T.ja;
+      state.currentId = null;
+
+      function readLocalPrograms() {
+        let store = {};
+        try { store = JSON.parse(localStorage.getItem(PROGRAMS_KEY) || '{}') || {}; } catch (e) { store = {}; }
+        // migrate the old single-slot save
         try {
-          const data = await window.tpdCloud.load();
-          if (!data) {
-            if (!silent) showToast(ct().noCloud, true);
-            return false;
+          const old = localStorage.getItem(STORAGE_KEY);
+          if (old) {
+            if (!store.legacy) store.legacy = { id: 'legacy', savedAt: Date.now(), payload: JSON.parse(old) };
+            localStorage.setItem(PROGRAMS_KEY, JSON.stringify(store));
+            localStorage.removeItem(STORAGE_KEY);
           }
-          applyData(data);
-          showToast(ct().loadedCloud);
-          return true;
+        } catch (e) { /* ignore */ }
+        return store;
+      }
+      function writeLocalPrograms(store) { localStorage.setItem(PROGRAMS_KEY, JSON.stringify(store)); }
+      const progName = (payload) => ((payload && payload.title) || '').trim() || lt().untitled;
+      const newProgramId = () => 'p_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+      async function saveProgram(asNew) {
+        const payload = buildPayload();
+        const id = (!asNew && state.currentId) || newProgramId();
+        const savedAt = Date.now();
+        try {
+          const store = readLocalPrograms();
+          store[id] = { id, savedAt, payload };
+          writeLocalPrograms(store);
+          localStorage.setItem(LAST_KEY, id);
+          state.currentId = id;
+          showToast(lt().saved(progName(payload)));
         } catch (err) {
-          showToast(ct().fail + (err && err.message ? err.message : err), true);
-          return false;
+          showToast(String(err), true);
         }
+        if (cloud.user) {
+          try {
+            await window.tpdCloud.save(id, payload, savedAt);
+            showToast(ct().savedCloud);
+          } catch (err) {
+            showToast(ct().fail + (err && err.message ? err.message : err), true);
+          }
+        }
+      }
+
+      async function gatherPrograms() {
+        const map = {};
+        const local = readLocalPrograms();
+        Object.values(local).forEach(r => { map[r.id] = { id: r.id, savedAt: r.savedAt || 0, payload: r.payload, local: true, cloud: false }; });
+        if (cloud.user) {
+          try {
+            const remote = await window.tpdCloud.list();
+            remote.forEach(r => {
+              const ex = map[r.id];
+              if (!ex) map[r.id] = { id: r.id, savedAt: r.savedAt, payload: r.payload, local: false, cloud: true };
+              else { ex.cloud = true; if (r.savedAt > ex.savedAt) { ex.savedAt = r.savedAt; ex.payload = r.payload; } }
+            });
+          } catch (err) {
+            showToast(ct().fail + (err && err.message ? err.message : err), true);
+          }
+        }
+        return Object.values(map).sort((a, b) => b.savedAt - a.savedAt);
+      }
+
+      async function renderSavedList() {
+        const t = lt();
+        const box = document.getElementById('saved-list');
+        const items = await gatherPrograms();
+        if (!items.length) { box.innerHTML = `<div class="saved-empty">${escapeHtml(t.empty)}</div>`; return; }
+        box.innerHTML = items.map(it => {
+          const d = new Date(it.savedAt);
+          const when = it.savedAt ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` : '';
+          const where = (it.cloud ? '☁' : '') + (it.local ? (it.cloud ? ' + ' : '') + t.here : '');
+          const sd = it.payload && it.payload.sessionDate ? ` ／ ${t.date}: ${escapeHtml(it.payload.sessionDate)}` : '';
+          return `<div class="saved-row ${it.id === state.currentId ? 'is-current' : ''}" data-pid="${escapeHtml(it.id)}">
+            <div class="saved-info">
+              <div class="saved-name">${escapeHtml(progName(it.payload))}${it.id === state.currentId ? ` <span class="saved-meta">[${escapeHtml(t.cur)}]</span>` : ''}</div>
+              <div class="saved-meta">${escapeHtml(t.updated)}: ${when}${sd} ／ ${escapeHtml(where)}</div>
+            </div>
+            <button type="button" class="btn btn-primary" data-pact="open">${escapeHtml(t.open)}</button>
+            <button type="button" class="btn btn-secondary" data-pact="dup">${escapeHtml(t.dup)}</button>
+            <button type="button" class="btn btn-header-danger" style="color:#b91c1c;border-color:#fca5a5;background:#fff;" data-pact="del">${escapeHtml(t.del)}</button>
+          </div>`;
+        }).join('');
+        box._items = items;
+      }
+
+      async function openSavedList() {
+        document.getElementById('list-modal-title').textContent = lt().listTitle;
+        document.getElementById('list-close').textContent = lt().close;
+        document.getElementById('list-modal').classList.add('open');
+        await renderSavedList();
+      }
+      function closeSavedList() { document.getElementById('list-modal').classList.remove('open'); }
+
+      async function deleteProgram(id, payload) {
+        const store = readLocalPrograms();
+        delete store[id];
+        writeLocalPrograms(store);
+        if (localStorage.getItem(LAST_KEY) === id) localStorage.removeItem(LAST_KEY);
+        if (state.currentId === id) state.currentId = null;
+        if (cloud.user) {
+          try { await window.tpdCloud.remove(id); } catch (err) { showToast(ct().fail + (err && err.message ? err.message : err), true); }
+        }
+        showToast(lt().deleted);
+        await renderSavedList();
       }
 
       window.addEventListener('tpd-cloud-auth', async (e) => {
@@ -2740,41 +2866,60 @@
         const wasSignedIn = Boolean(cloud.user);
         cloud.user = e.detail.user;
         renderCloudButton();
-        if (cloud.user && !wasSignedIn) await loadFromCloud(true);
+        if (cloud.user && !wasSignedIn) await openSavedList();
       });
 
-      function saveToStorage() {
-        const payload = buildPayload();
+      function loadLastProgram() {
         try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
-          showToast(I18N[state.lang].toastSaved);
-        } catch (err) {
-          showToast(String(err), true);
-        }
-        if (cloud.user) {
-          window.tpdCloud.save(payload)
-            .then(() => showToast(ct().savedCloud))
-            .catch(err => showToast(ct().fail + (err && err.message ? err.message : err), true));
-        }
-      }
-
-      function loadFromStorage(silent = false) {
-        try {
-          const raw = localStorage.getItem(STORAGE_KEY);
-          if (!raw) {
-            if (!silent) showToast(I18N[state.lang].toastNoSave, true);
-            return false;
-          }
-          applyData(JSON.parse(raw));
-          if (!silent) showToast(I18N[state.lang].toastLoaded);
+          const store = readLocalPrograms();
+          const last = localStorage.getItem(LAST_KEY);
+          const rec = (last && store[last]) || Object.values(store).sort((a, b) => b.savedAt - a.savedAt)[0];
+          if (!rec) return false;
+          state.currentId = rec.id;
+          applyData(rec.payload);
           return true;
         } catch (err) {
-          if (!silent) showToast(I18N[state.lang].toastNoSave, true);
           return false;
         }
       }
 
+      function newBlankProgram() {
+        state.currentId = null;
+        try { localStorage.removeItem(LAST_KEY); } catch (e) { /* ignore */ }
+        state.title = '';
+        state.totalMinutes = 180;
+        state.startTime = '09:00';
+        state.sessionDate = '';
+        state.reflection = '';
+        state.pattern = 'custom';
+        state.activities = [];
+        renderAll();
+      }
+
+      async function duplicateProgram(item) {
+        const payload = JSON.parse(JSON.stringify(item.payload));
+        const base = (payload.title || '').trim();
+        payload.title = (base || lt().untitled) + lt().copySuffix;
+        payload.sessionDate = '';
+        payload.reflection = '';
+        (payload.activities || []).forEach(a => { a.memo = ''; });
+        const id = newProgramId();
+        const savedAt = Date.now();
+        try {
+          const store = readLocalPrograms();
+          store[id] = { id, savedAt, payload };
+          writeLocalPrograms(store);
+        } catch (err) { showToast(String(err), true); return; }
+        if (cloud.user) {
+          try { await window.tpdCloud.save(id, payload, savedAt); } catch (err) { showToast(ct().fail + (err && err.message ? err.message : err), true); }
+        }
+        showToast(lt().duplicated(payload.title));
+        await renderSavedList();
+      }
+
       function resetState() {
+        state.currentId = null;
+        try { localStorage.removeItem(LAST_KEY); } catch (e) { /* ignore */ }
         state.title = '';
         state.totalMinutes = 180;
         state.startTime = '09:00';
@@ -2870,9 +3015,35 @@
           renderAll();
         });
 
-        document.getElementById('btn-save').addEventListener('click', saveToStorage);
-        document.getElementById('btn-load').addEventListener('click', () => {
-          if (cloud.user) loadFromCloud(false); else loadFromStorage(false);
+        document.getElementById('btn-save').addEventListener('click', () => saveProgram(false));
+        document.getElementById('btn-new').addEventListener('click', () => {
+          const t = I18N[state.lang];
+          openConfirmModal(t.modalConfirmTitle, lt().newMsg, newBlankProgram);
+        });
+        document.getElementById('btn-saveas').addEventListener('click', () => saveProgram(true));
+        document.getElementById('btn-load').addEventListener('click', openSavedList);
+        document.getElementById('list-close').addEventListener('click', closeSavedList);
+        document.getElementById('list-modal').addEventListener('click', (e) => {
+          if (e.target.id === 'list-modal') closeSavedList();
+        });
+        document.getElementById('saved-list').addEventListener('click', (e) => {
+          const btn = e.target.closest('[data-pact]');
+          if (!btn) return;
+          const id = btn.closest('.saved-row').dataset.pid;
+          const item = (document.getElementById('saved-list')._items || []).find(i => i.id === id);
+          if (!item) return;
+          if (btn.dataset.pact === 'dup') {
+            duplicateProgram(item);
+          } else if (btn.dataset.pact === 'open') {
+            state.currentId = id;
+            try { localStorage.setItem(LAST_KEY, id); } catch (err) { /* ignore */ }
+            applyData(item.payload);
+            closeSavedList();
+            showToast(lt().opened(progName(item.payload)));
+          } else {
+            const t = I18N[state.lang];
+            openConfirmModal(t.modalConfirmTitle, lt().delMsg(progName(item.payload)), () => deleteProgram(id));
+          }
         });
         document.getElementById('btn-cloud').addEventListener('click', async () => {
           try {
@@ -2956,10 +3127,8 @@
           if (!act) return;
 
           const field = e.target.dataset.field;
-          if (field === 'memo') {
-            act.memo = e.target.value;
-            const tableMemo = document.querySelector(`#program-tbody [data-memo-id="${act.id}"]`);
-            if (tableMemo) tableMemo.value = act.memo;
+          if (field === 'planMemo') {
+            act.planMemo = e.target.value;
             renderExportOutput(computeSchedule(), I18N[state.lang]);
           } else if (field === 'name') {
             act.name = e.target.value;
@@ -3049,7 +3218,8 @@
             minutes: 15,
             locked: false,
             objective: '',
-            memo: ''
+            memo: '',
+            planMemo: ''
           });
           markCustomPattern();
           renderActivityList();
@@ -3063,11 +3233,7 @@
           if (!id) return;
           const act = state.activities.find(a => a.id === id);
           if (act) {
-            if (e.target.dataset.memoId) {
-              act.memo = e.target.value;
-              const cardMemo = document.querySelector(`#activity-list [data-id="${id}"] [data-field="memo"]`);
-              if (cardMemo) cardMemo.value = act.memo;
-            } else act.objective = e.target.value;
+            if (e.target.dataset.memoId) act.memo = e.target.value; else act.objective = e.target.value;
             renderExportOutput(computeSchedule(), I18N[state.lang]);
           }
         });
@@ -3196,7 +3362,7 @@
       function init() {
         bindEvents();
         // Load saved data silently if present; otherwise load default reference preset
-        const loaded = loadFromStorage(true);
+        const loaded = loadLastProgram();
         if (!loaded) {
           state.activities = buildPresetActivities('collaborative', state.totalMinutes, state.lang);
           renderAll();
@@ -3382,15 +3548,20 @@
       const app = initializeApp(firebaseConfig);
       const auth = A.getAuth(app);
       const db = F.getFirestore(app);
-      const ref = () => F.doc(db, 'users', auth.currentUser.uid, 'programs', 'main');
+      const ref = (id) => F.doc(db, 'users', auth.currentUser.uid, 'programs', id);
       window.tpdCloud = {
         signIn: () => A.signInWithPopup(auth, new A.GoogleAuthProvider()),
         signOut: () => A.signOut(auth),
-        save: (payload) => F.setDoc(ref(), { data: JSON.stringify(payload), updatedAt: F.serverTimestamp() }),
-        load: async () => {
-          const snap = await F.getDoc(ref());
-          return snap.exists() ? JSON.parse(snap.data().data) : null;
-        }
+        save: (id, payload, savedAt) => F.setDoc(ref(id), { data: JSON.stringify(payload), savedAt, updatedAt: F.serverTimestamp() }),
+        list: async () => {
+          const snap = await F.getDocs(F.collection(db, 'users', auth.currentUser.uid, 'programs'));
+          return snap.docs.map(d => {
+            const v = d.data();
+            const ts = v.updatedAt && v.updatedAt.toMillis ? v.updatedAt.toMillis() : 0;
+            return { id: d.id, savedAt: Number(v.savedAt) || ts, payload: JSON.parse(v.data) };
+          });
+        },
+        remove: (id) => F.deleteDoc(ref(id))
       };
       A.onAuthStateChanged(auth, (user) => {
         window.dispatchEvent(new CustomEvent('tpd-cloud-auth', { detail: { user } }));
