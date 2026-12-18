@@ -179,6 +179,16 @@
     }
     .timer-panel.is-open { display: block; }
     .timer-panel.is-detached { position: static; width: auto; max-width: none; border: 0; border-radius: 0; box-shadow: none; display: block; min-height: 100vh; box-sizing: border-box; }
+    /* Detached window: text scales with the window size (also when the user resizes it) */
+    .timer-panel.is-detached { height: 100vh; min-height: 0; overflow: auto; display: flex; flex-direction: column; justify-content: center; padding: 3vmin 4vmin; }
+    .timer-panel.is-detached .timer-head { font-size: min(4vw, 5vh); }
+    .timer-panel.is-detached .timer-close, .timer-panel.is-detached .timer-detach { font-size: min(5vw, 6vh); }
+    .timer-panel.is-detached .timer-name { font-size: min(6vw, 8vh); text-align: center; margin-top: 1vh; }
+    .timer-panel.is-detached .timer-clock { font-size: min(27vw, 36vh); line-height: 1.1; margin: 1vh 0; }
+    .timer-panel.is-detached .timer-bar { height: max(8px, 2.5vh); border-radius: 99px; flex-shrink: 0; }
+    .timer-panel.is-detached .timer-next { font-size: min(4vw, 5.5vh); text-align: center; margin: 2vh 0; }
+    .timer-panel.is-detached .timer-ctrls { gap: 2vw; }
+    .timer-panel.is-detached .timer-ctrls .btn { font-size: min(4.5vw, 6vh); padding: 1.5vh 3vw; }
     .timer-head-btns { display: flex; gap: 4px; align-items: center; }
     .timer-detach { border: 0; background: transparent; font-size: 1rem; cursor: pointer; color: inherit; }
     .activity-item, .program-table tbody tr { cursor: pointer; }
@@ -3537,7 +3547,10 @@
           return;
         }
         try {
-          const pip = await window.documentPictureInPicture.requestWindow({ width: 320, height: 280 });
+          // about 1/8 of the screen area, 4:3
+          const area = (window.screen.availWidth * window.screen.availHeight) / 8;
+          const width = Math.round(Math.sqrt(area * 4 / 3));
+          const pip = await window.documentPictureInPicture.requestWindow({ width, height: Math.round(width * 3 / 4), preferInitialWindowPlacement: true });
           const wasRunning = timer.running;
           timerStop();
           [...document.querySelectorAll('style, link[rel="stylesheet"]')].forEach(n => pip.document.head.appendChild(n.cloneNode(true)));
