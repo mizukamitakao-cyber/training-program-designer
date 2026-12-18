@@ -179,16 +179,15 @@
     }
     .timer-panel.is-open { display: block; }
     .timer-panel.is-detached { position: static; width: auto; max-width: none; border: 0; border-radius: 0; box-shadow: none; display: block; min-height: 100vh; box-sizing: border-box; }
-    /* Detached window: text scales with the window size (also when the user resizes it) */
-    .timer-panel.is-detached { height: 100vh; min-height: 0; overflow: auto; display: flex; flex-direction: column; justify-content: center; padding: 3vmin 4vmin; }
-    .timer-panel.is-detached .timer-head { font-size: min(4vw, 5vh); }
-    .timer-panel.is-detached .timer-close, .timer-panel.is-detached .timer-detach { font-size: min(5vw, 6vh); }
-    .timer-panel.is-detached .timer-name { font-size: min(6vw, 8vh); text-align: center; margin-top: 1vh; }
-    .timer-panel.is-detached .timer-clock { font-size: min(27vw, 36vh); line-height: 1.1; margin: 1vh 0; }
-    .timer-panel.is-detached .timer-bar { height: max(8px, 2.5vh); border-radius: 99px; flex-shrink: 0; }
-    .timer-panel.is-detached .timer-next { font-size: min(4vw, 5.5vh); text-align: center; margin: 2vh 0; }
-    .timer-panel.is-detached .timer-ctrls { gap: 2vw; }
-    .timer-panel.is-detached .timer-ctrls .btn { font-size: min(4.5vw, 6vh); padding: 1.5vh 3vw; }
+    /* Detached window: the remaining time fills 3/4 of the height; everything scales with the window */
+    .timer-panel.is-detached { height: 100vh; min-height: 0; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: 78vh 2vh 18vh; column-gap: 2vw; padding: 1vh 2vw 0; align-content: stretch; }
+    .timer-panel.is-detached .timer-head, .timer-panel.is-detached .timer-next { display: none; }
+    .timer-panel.is-detached .timer-clock { grid-column: 1 / -1; grid-row: 1; margin: 0; height: 77vh; line-height: 76vh; white-space: nowrap; font-size: min(115vh, 31.5vw); }
+    .timer-panel.is-detached .timer-clock.is-long { font-size: min(115vh, 26vw); }
+    .timer-panel.is-detached .timer-bar { grid-column: 1 / -1; grid-row: 2; height: 2vh; border-radius: 99px; }
+    .timer-panel.is-detached .timer-name { grid-column: 1; grid-row: 3; align-self: center; margin: 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: min(10vh, 3.5vw); }
+    .timer-panel.is-detached .timer-ctrls { grid-column: 2; grid-row: 3; align-self: center; flex-wrap: nowrap; gap: 1vw; }
+    .timer-panel.is-detached .timer-ctrls .btn { font-size: min(8vh, 2.8vw); line-height: 1.2; padding: 2vh 1.6vw; white-space: nowrap; }
     .timer-head-btns { display: flex; gap: 4px; align-items: center; }
     .timer-detach { border: 0; background: transparent; font-size: 1rem; cursor: pointer; color: inherit; }
     .activity-item, .program-table tbody tr { cursor: pointer; }
@@ -2252,11 +2251,11 @@
               </td>
               <td>
                 <input type="text" class="objective-input" data-obj-id="${act.id}"
-                  value="${escapeHtml(act.objective)}" placeholder="${escapeHtml(t.objectivePlaceholder)}">
+                  value="${escapeHtml(act.objective)}" aria-label="${escapeHtml(t.thObjective)}">
               </td>
               <td>
                 <input type="text" class="memo-input" data-memo-id="${act.id}"
-                  value="${escapeHtml(act.memo)}" placeholder="${escapeHtml(rt().memoPlaceholder)}">
+                  value="${escapeHtml(act.memo)}" aria-label="${escapeHtml(rt().thMemo)}">
               </td>
             </tr>
           `;
@@ -3515,6 +3514,7 @@
         const clock = timerEl('timer-clock');
         clock.textContent = fmtClock(timer.remaining);
         clock.classList.toggle('is-over', timer.remaining < 0);
+        clock.classList.toggle('is-long', clock.textContent.length > 5);
         const total = cur ? Number(cur.minutes) * 60 : 0;
         const pct = total ? Math.min(100, Math.max(0, ((total - timer.remaining) / total) * 100)) : 0;
         timerEl('timer-bar-fill').style.width = pct + '%';
@@ -3547,10 +3547,10 @@
           return;
         }
         try {
-          // about 1/8 of the screen area, 4:3
-          const area = (window.screen.availWidth * window.screen.availHeight) / 8;
-          const width = Math.round(Math.sqrt(area * 4 / 3));
-          const pip = await window.documentPictureInPicture.requestWindow({ width, height: Math.round(width * 3 / 4), preferInitialWindowPlacement: true });
+          // about 1/6 of the screen area; wide shape so the digits can be 3/4 of the window height
+          const area = (window.screen.availWidth * window.screen.availHeight) / 6;
+          const width = Math.round(Math.sqrt(area * 3.8));
+          const pip = await window.documentPictureInPicture.requestWindow({ width, height: Math.round(width / 3.8), preferInitialWindowPlacement: true });
           const wasRunning = timer.running;
           timerStop();
           [...document.querySelectorAll('style, link[rel="stylesheet"]')].forEach(n => pip.document.head.appendChild(n.cloneNode(true)));
