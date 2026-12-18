@@ -375,6 +375,7 @@
     input[type="text"],
     input[type="number"],
     input[type="time"],
+    input[type="date"],
     select,
     textarea {
       font-family: inherit;
@@ -992,6 +993,9 @@
       border-radius: 50%;
     }
 
+    .memo-input { width: 100%; min-width: 160px; font-size: 0.84rem; padding: 6px 9px; }
+    .reflection-textarea { width: 100%; min-height: 160px; resize: vertical; line-height: 1.6; box-sizing: border-box; }
+
     .objective-input {
       width: 100%;
       min-width: 180px;
@@ -1209,6 +1213,7 @@
         <a href="#sec-donut" class="header-nav-link" id="nav-donut">活動構成比</a>
         <a href="#sec-checkpoints" class="header-nav-link" id="nav-checkpoints">研修設計の確認ポイント</a>
         <a href="#sec-table" class="header-nav-link" id="nav-table">プログラム一覧</a>
+        <a href="#sec-reflection" class="header-nav-link" id="nav-reflection">振り返りメモ</a>
         <a href="#sec-export" class="header-nav-link" id="nav-export">データ出力</a>
       </div>
     </nav>
@@ -1235,6 +1240,11 @@
             <button type="button" class="chip-btn" data-mins="180">180</button>
             <button type="button" class="chip-btn" data-mins="360">360</button>
           </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="session-date" id="ui-lbl-date">実施年月日</label>
+          <input type="date" id="session-date">
         </div>
 
         <div class="form-group">
@@ -1364,12 +1374,21 @@
               <th id="th-name">活動名</th>
               <th id="th-type">活動種別</th>
               <th id="th-objective">対応する到達目標（任意）</th>
+              <th id="th-memo">実施メモ</th>
             </tr>
           </thead>
           <tbody id="program-tbody"></tbody>
           <tfoot id="program-tfoot"></tfoot>
         </table>
       </div>
+    </section>
+
+    <!-- H2. 振り返りメモ -->
+    <section class="card" id="sec-reflection" aria-labelledby="ui-sec-reflection">
+      <div class="card-header">
+        <h2 class="card-title" id="ui-sec-reflection">振り返りメモ</h2>
+      </div>
+      <textarea id="reflection-memo" class="reflection-textarea" aria-label="Reflection memo"></textarea>
     </section>
 
     <!-- I. データ出力 -->
@@ -1879,6 +1898,8 @@
         title: '',
         totalMinutes: 180,
         startTime: '09:00',
+        sessionDate: '',
+        reflection: '',
         pattern: 'collaborative',
         activities: [],
         exportTab: 'handover'
@@ -1910,7 +1931,8 @@
             type: item.type,
             minutes: mins,
             locked: false,
-            objective: ''
+            objective: '',
+            memo: ''
           };
         });
 
@@ -2041,6 +2063,7 @@
         document.getElementById('btn-save').textContent = t.btnSave;
         document.getElementById('btn-load').textContent = t.btnLoad;
         renderCloudButton();
+        renderReflectionLabels();
         document.getElementById('btn-reset').textContent = t.btnReset;
 
         document.getElementById('ui-sec-basic').textContent = t.secBasic;
@@ -2185,6 +2208,10 @@
                 <input type="text" class="objective-input" data-obj-id="${act.id}"
                   value="${escapeHtml(act.objective)}" placeholder="${escapeHtml(t.objectivePlaceholder)}">
               </td>
+              <td>
+                <input type="text" class="memo-input" data-memo-id="${act.id}"
+                  value="${escapeHtml(act.memo)}" placeholder="${escapeHtml(rt().memoPlaceholder)}">
+              </td>
             </tr>
           `;
         }).join('');
@@ -2194,7 +2221,7 @@
             <td style="font-family:var(--font-mono);">${state.startTime}</td>
             <td style="font-family:var(--font-mono);" id="tfoot-end">${sched.actualEndStr}</td>
             <td id="tfoot-total">${sched.allocated}${t.unitMin}</td>
-            <td colspan="3" id="tfoot-status">${t.tableTotal} (${sched.allocated} / ${sched.totalTarget}${t.unitMin})</td>
+            <td colspan="4" id="tfoot-status">${t.tableTotal} (${sched.allocated} / ${sched.totalTarget}${t.unitMin})</td>
           </tr>
         `;
       }
@@ -2547,13 +2574,15 @@
 
           const actLines = sched.items.map(a => {
             const obj = a.objective.trim() || el.objectiveNone;
-            return `${a.order}. [${a.startStr}-${a.endStr} / ${a.minutes}${t.unitMin}] ${a.name} (${t.categories[a.type]})\n   - ${t.thObjective}: ${obj}`;
+            const memoLine = (a.memo || '').trim() ? `\n   - ${rt().thMemo}: ${a.memo.trim()}` : '';
+            return `${a.order}. [${a.startStr}-${a.endStr} / ${a.minutes}${t.unitMin}] ${a.name} (${t.categories[a.type]})\n   - ${t.thObjective}: ${obj}${memoLine}`;
           }).join('\n');
 
           out = [
             el.handoverHeader,
             `${el.title}: ${title}`,
             `${el.totalTime}: ${sched.totalTarget}${t.unitMin}`,
+            ...(state.sessionDate ? [`${rt().date}: ${state.sessionDate}`] : []),
             `${el.schedule}: ${state.startTime} - ${sched.plannedEndStr}`,
             `${el.allocatedTime}: ${sched.allocated}${t.unitMin}`,
             `${el.timeDiff}: ${diffText}`,
@@ -2563,34 +2592,39 @@
             compLines || '  -',
             '',
             `[${el.programOrder}]`,
-            actLines || '-'
+            actLines || '-',
+            ...(state.reflection.trim() ? ['', `[${rt().sec}]`, state.reflection.trim()] : [])
           ].join('\n');
         } else if (state.exportTab === 'markdown') {
           const rows = sched.items.map(a =>
-            `| ${a.startStr} | ${a.endStr} | ${a.minutes}${t.unitMin} | ${a.name.replace(/\|/g, '\\|')} | ${t.categories[a.type]} | ${(a.objective || '').replace(/\|/g, '\\|')} |`
+            `| ${a.startStr} | ${a.endStr} | ${a.minutes}${t.unitMin} | ${a.name.replace(/\|/g, '\\|')} | ${t.categories[a.type]} | ${(a.objective || '').replace(/\|/g, '\\|')} | ${(a.memo || '').replace(/\|/g, '\\|').replace(/\n/g, ' ')} |`
           ).join('\n');
 
           out = [
             `# ${title}`,
             '',
+            ...(state.sessionDate ? [`- **${rt().date}**: ${state.sessionDate}`] : []),
             `- **${el.totalTime}**: ${sched.totalTarget}${t.unitMin} (${state.startTime} - ${sched.plannedEndStr})`,
             `- **${el.allocatedTime}**: ${sched.allocated}${t.unitMin} (${diffText})`,
             `- **${el.participatoryRatio}**: ${sched.participatoryPct}%`,
             '',
-            `| ${t.thStart} | ${t.thEnd} | ${t.thDuration} | ${t.thName} | ${t.thType} | ${t.thObjective} |`,
-            `| --- | --- | ---: | --- | --- | --- |`,
-            rows
+            `| ${t.thStart} | ${t.thEnd} | ${t.thDuration} | ${t.thName} | ${t.thType} | ${t.thObjective} | ${rt().thMemo} |`,
+            `| --- | --- | ---: | --- | --- | --- | --- |`,
+            rows,
+            ...(state.reflection.trim() ? ['', `## ${rt().sec}`, '', state.reflection.trim()] : [])
           ].join('\n');
         } else if (state.exportTab === 'csv') {
           const csvEscape = (v) => `"${String(v || '').replace(/"/g, '""')}"`;
-          const header = [t.thStart, t.thEnd, t.thDuration, t.thName, t.thType, t.thObjective].map(csvEscape).join(',');
+          const header = [rt().date, t.thStart, t.thEnd, t.thDuration, t.thName, t.thType, t.thObjective, rt().thMemo].map(csvEscape).join(',');
           const rows = sched.items.map(a => [
+            state.sessionDate,
             a.startStr,
             a.endStr,
             a.minutes,
             a.name,
             t.categories[a.type],
-            a.objective
+            a.objective,
+            a.memo
           ].map(csvEscape).join(','));
           out = [header, ...rows].join('\n');
         }
@@ -2602,6 +2636,8 @@
         document.getElementById('training-title').value = state.title;
         document.getElementById('total-minutes').value = state.totalMinutes;
         document.getElementById('start-time').value = state.startTime;
+        document.getElementById('session-date').value = state.sessionDate;
+        document.getElementById('reflection-memo').value = state.reflection;
         document.getElementById('lang-select').value = state.lang;
 
         renderStaticLabels();
@@ -2613,12 +2649,29 @@
       /* ========================================================================
          8. Save / Load / Reset / Clipboard / Download
          ======================================================================== */
+      const REFL_T = {
+        ja: { date: '実施年月日', sec: '振り返りメモ', placeholder: '実施中の気づき、うまくいった点、改善点、次回への申し送りなど', thMemo: '実施メモ', memoPlaceholder: '例：時間超過、盛り上がった', none: '（未入力）' },
+        'pt-BR': { date: 'Data de realização', sec: 'Notas de reflexão', placeholder: 'Observações durante a aplicação, pontos positivos, melhorias, recomendações para a próxima vez…', thMemo: 'Notas', memoPlaceholder: 'Ex.: estourou o tempo, boa participação', none: '(vazio)' },
+        es: { date: 'Fecha de realización', sec: 'Notas de reflexión', placeholder: 'Observaciones durante la sesión, aciertos, mejoras, recomendaciones para la próxima vez…', thMemo: 'Notas', memoPlaceholder: 'Ej.: se excedió el tiempo, buena participación', none: '(vacío)' }
+      };
+      function rt() { return REFL_T[state.lang] || REFL_T.ja; }
+      function renderReflectionLabels() {
+        const r = rt();
+        document.getElementById('ui-lbl-date').textContent = r.date;
+        document.getElementById('ui-sec-reflection').textContent = r.sec;
+        document.getElementById('nav-reflection').textContent = r.sec;
+        document.getElementById('th-memo').textContent = r.thMemo;
+        document.getElementById('reflection-memo').placeholder = r.placeholder;
+      }
+
       function buildPayload() {
         return {
           lang: state.lang,
           title: state.title,
           totalMinutes: state.totalMinutes,
           startTime: state.startTime,
+          sessionDate: state.sessionDate,
+          reflection: state.reflection,
           pattern: state.pattern,
           activities: state.activities
         };
@@ -2629,6 +2682,8 @@
         state.title = typeof data.title === 'string' ? data.title : '';
         state.totalMinutes = Number(data.totalMinutes) > 0 ? Number(data.totalMinutes) : 180;
         state.startTime = data.startTime || '09:00';
+        state.sessionDate = typeof data.sessionDate === 'string' ? data.sessionDate : '';
+        state.reflection = typeof data.reflection === 'string' ? data.reflection : '';
         state.pattern = data.pattern || 'custom';
         state.activities = Array.isArray(data.activities) ? data.activities.map(a => ({
           id: a.id || nextId(),
@@ -2638,7 +2693,8 @@
           type: CATEGORY_MAP[a.type] ? a.type : 'other',
           minutes: Math.max(0, Number(a.minutes) || 0),
           locked: Boolean(a.locked),
-          objective: a.objective || ''
+          objective: a.objective || '',
+          memo: a.memo || ''
         })) : [];
         renderAll();
       }
@@ -2717,6 +2773,8 @@
         state.title = '';
         state.totalMinutes = 180;
         state.startTime = '09:00';
+        state.sessionDate = '';
+        state.reflection = '';
         state.pattern = 'collaborative';
         state.activities = buildPresetActivities('collaborative', 180, state.lang);
         renderAll();
@@ -2859,6 +2917,15 @@
           }
         });
 
+        document.getElementById('session-date').addEventListener('input', (e) => {
+          state.sessionDate = e.target.value || '';
+          renderExportOutput(computeSchedule(), I18N[state.lang]);
+        });
+        document.getElementById('reflection-memo').addEventListener('input', (e) => {
+          state.reflection = e.target.value;
+          renderExportOutput(computeSchedule(), I18N[state.lang]);
+        });
+
         document.getElementById('start-time').addEventListener('input', (e) => {
           state.startTime = e.target.value || '09:00';
           updateVisuals();
@@ -2971,7 +3038,8 @@
             type: 'group',
             minutes: 15,
             locked: false,
-            objective: ''
+            objective: '',
+            memo: ''
           });
           markCustomPattern();
           renderActivityList();
@@ -2981,11 +3049,11 @@
 
         // Program Table objective input (delegated)
         document.getElementById('program-tbody').addEventListener('input', (e) => {
-          const id = e.target.dataset.objId;
+          const id = e.target.dataset.objId || e.target.dataset.memoId;
           if (!id) return;
           const act = state.activities.find(a => a.id === id);
           if (act) {
-            act.objective = e.target.value;
+            if (e.target.dataset.memoId) act.memo = e.target.value; else act.objective = e.target.value;
             renderExportOutput(computeSchedule(), I18N[state.lang]);
           }
         });
