@@ -3068,6 +3068,8 @@
         'pt-BR': { btn: '⏱ Timer', start: 'Iniciar', pause: 'Pausar', resume: 'Retomar', next: 'Próxima: ', none: '(última atividade)', empty: 'Sem atividades', done: 'Fim', unit: 'min', prog: (i, n) => `${i} / ${n}`, end: 'Concluído', over: 'Tempo esgotado: ' },
         es: { btn: '⏱ Temporizador', start: 'Iniciar', pause: 'Pausar', resume: 'Reanudar', next: 'Siguiente: ', none: '(última actividad)', empty: 'Sin actividades', done: 'Fin', unit: 'min', prog: (i, n) => `${i} / ${n}`, end: 'Finalizado', over: 'Tiempo agotado: ' }
       };
+      const timerPanel = document.getElementById('timer-panel');
+      const timerEl = (id) => id === 'timer-panel' ? timerPanel : timerPanel.querySelector('#' + id);
       const timer = { open: false, index: 0, remaining: 0, running: false, handle: null, endAt: 0, audio: null, win: window, pip: null };
 
       function tt() { return TIMER_T[state.lang] || TIMER_T.ja; }
@@ -3132,22 +3134,22 @@
         const acts = timerActs();
         const cur = acts[timer.index];
         document.getElementById('btn-timer').textContent = t.btn;
-        document.getElementById('timer-name').textContent = cur ? cur.name : t.empty;
-        document.getElementById('timer-progress-label').textContent = acts.length ? t.prog(timer.index + 1, acts.length) : '';
-        const clock = document.getElementById('timer-clock');
+        timerEl('timer-name').textContent = cur ? cur.name : t.empty;
+        timerEl('timer-progress-label').textContent = acts.length ? t.prog(timer.index + 1, acts.length) : '';
+        const clock = timerEl('timer-clock');
         clock.textContent = fmtClock(timer.remaining);
         clock.classList.toggle('is-over', timer.remaining < 0);
         const total = cur ? Number(cur.minutes) * 60 : 0;
         const pct = total ? Math.min(100, Math.max(0, ((total - timer.remaining) / total) * 100)) : 0;
-        document.getElementById('timer-bar-fill').style.width = pct + '%';
+        timerEl('timer-bar-fill').style.width = pct + '%';
         const nxt = acts[timer.index + 1];
-        document.getElementById('timer-next').textContent = cur ? t.next + (nxt ? `${nxt.name} (${nxt.minutes}${t.unit})` : t.none) : '';
+        timerEl('timer-next').textContent = cur ? t.next + (nxt ? `${nxt.name} (${nxt.minutes}${t.unit})` : t.none) : '';
         const started = total && timer.remaining !== total;
-        document.getElementById('timer-toggle').textContent = timer.running ? t.pause : (started ? t.resume : t.start);
+        timerEl('timer-toggle').textContent = timer.running ? t.pause : (started ? t.resume : t.start);
       }
       function timerOpen(open) {
         timer.open = open;
-        document.getElementById('timer-panel').classList.toggle('is-open', open);
+        timerEl('timer-panel').classList.toggle('is-open', open);
         document.getElementById('btn-timer').setAttribute('aria-expanded', String(open));
         if (open && !timer.running) timerLoad(timer.index);
       }
@@ -3162,7 +3164,7 @@
 
       // Detach the timer into a Document Picture-in-Picture window (always on top of other apps, e.g. PowerPoint)
       async function timerDetach() {
-        const panel = document.getElementById('timer-panel');
+        const panel = timerEl('timer-panel');
         if (timer.pip) { timer.pip.focus(); return; }
         if (!('documentPictureInPicture' in window)) {
           showToast('この機能は Chrome / Edge（116以降）で利用できます', true);
@@ -3198,11 +3200,11 @@
 
       function bindTimer() {
         document.getElementById('btn-timer').addEventListener('click', () => timerOpen(!timer.open));
-        document.getElementById('timer-close').addEventListener('click', () => {
+        timerEl('timer-close').addEventListener('click', () => {
           if (timer.pip) timer.pip.close();
           timerOpen(false);
         });
-        document.getElementById('timer-detach').addEventListener('click', timerDetach);
+        timerEl('timer-detach').addEventListener('click', timerDetach);
         // Selecting a program (activity card or table row) sets the timer to its duration
         const pick = (e, sel, attr) => {
           if (e.target.closest('input, select, textarea, button, a')) return;
@@ -3211,10 +3213,10 @@
         };
         document.getElementById('activity-list').addEventListener('click', e => pick(e, '.activity-item', 'data-id'));
         document.getElementById('program-tbody').addEventListener('click', e => pick(e, 'tr', 'data-row-id'));
-        document.getElementById('timer-toggle').addEventListener('click', timerToggle);
-        document.getElementById('timer-reset').addEventListener('click', () => timerLoad(timer.index));
-        document.getElementById('timer-skip').addEventListener('click', () => timerLoad(timer.index + 1));
-        document.getElementById('timer-prev').addEventListener('click', () => timerLoad(timer.index - 1));
+        timerEl('timer-toggle').addEventListener('click', timerToggle);
+        timerEl('timer-reset').addEventListener('click', () => timerLoad(timer.index));
+        timerEl('timer-skip').addEventListener('click', () => timerLoad(timer.index + 1));
+        timerEl('timer-prev').addEventListener('click', () => timerLoad(timer.index - 1));
         document.getElementById('lang-select').addEventListener('change', () => setTimeout(timerRender, 0));
         timerRender();
       }
