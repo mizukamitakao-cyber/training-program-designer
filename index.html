@@ -993,6 +993,7 @@
       border-radius: 50%;
     }
 
+    .activity-memo-row { margin-top: 8px; }
     .memo-input { width: 100%; min-width: 160px; font-size: 0.84rem; padding: 6px 9px; }
     .reflection-textarea { width: 100%; min-height: 160px; resize: vertical; line-height: 1.6; box-sizing: border-box; }
 
@@ -2176,6 +2177,10 @@
                   <span class="mins-unit">${t.unitMin}</span>
                 </div>
               </div>
+              <div class="activity-memo-row">
+                <input type="text" class="memo-input" data-field="memo"
+                  value="${escapeHtml(act.memo)}" placeholder="${escapeHtml(rt().memoPlaceholder)}" aria-label="${escapeHtml(rt().thMemo)}">
+              </div>
             </div>
           `;
         }).join('');
@@ -2951,7 +2956,12 @@
           if (!act) return;
 
           const field = e.target.dataset.field;
-          if (field === 'name') {
+          if (field === 'memo') {
+            act.memo = e.target.value;
+            const tableMemo = document.querySelector(`#program-tbody [data-memo-id="${act.id}"]`);
+            if (tableMemo) tableMemo.value = act.memo;
+            renderExportOutput(computeSchedule(), I18N[state.lang]);
+          } else if (field === 'name') {
             act.name = e.target.value;
             act.customNameEdited = true;
             updateVisuals();
@@ -3053,7 +3063,11 @@
           if (!id) return;
           const act = state.activities.find(a => a.id === id);
           if (act) {
-            if (e.target.dataset.memoId) act.memo = e.target.value; else act.objective = e.target.value;
+            if (e.target.dataset.memoId) {
+              act.memo = e.target.value;
+              const cardMemo = document.querySelector(`#activity-list [data-id="${id}"] [data-field="memo"]`);
+              if (cardMemo) cardMemo.value = act.memo;
+            } else act.objective = e.target.value;
             renderExportOutput(computeSchedule(), I18N[state.lang]);
           }
         });
