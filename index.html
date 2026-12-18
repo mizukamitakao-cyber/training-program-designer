@@ -179,11 +179,11 @@
     }
     .timer-panel.is-open { display: block; }
     .timer-panel.is-detached { position: static; width: auto; max-width: none; border: 0; border-radius: 0; box-shadow: none; display: block; min-height: 100vh; box-sizing: border-box; }
-    /* Detached window: the remaining time fills 3/4 of the height; everything scales with the window */
-    .timer-panel.is-detached { height: 100vh; min-height: 0; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: 78vh 2vh 18vh; column-gap: 2vw; padding: 1vh 2vw 0; align-content: stretch; }
+    /* Detached window: the remaining time fills 2/3 of the height; everything scales with the window */
+    .timer-panel.is-detached { height: 100vh; min-height: 0; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: 70vh 2vh 27vh; column-gap: 2vw; padding: 1vh 2vw 0; align-content: stretch; }
     .timer-panel.is-detached .timer-head, .timer-panel.is-detached .timer-next { display: none; }
-    .timer-panel.is-detached .timer-clock { grid-column: 1 / -1; grid-row: 1; margin: 0; height: 77vh; line-height: 76vh; white-space: nowrap; font-size: min(115vh, 31.5vw); }
-    .timer-panel.is-detached .timer-clock.is-long { font-size: min(115vh, 26vw); }
+    .timer-panel.is-detached .timer-clock { grid-column: 1 / -1; grid-row: 1; margin: 0; height: 70vh; line-height: 69vh; white-space: nowrap; font-size: min(102vh, 31.5vw); }
+    .timer-panel.is-detached .timer-clock.is-long { font-size: min(102vh, 26vw); }
     .timer-panel.is-detached .timer-bar { grid-column: 1 / -1; grid-row: 2; height: 2vh; border-radius: 99px; }
     .timer-panel.is-detached .timer-name { grid-column: 1; grid-row: 3; align-self: center; margin: 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: min(10vh, 3.5vw); }
     .timer-panel.is-detached .timer-ctrls { grid-column: 2; grid-row: 3; align-self: center; flex-wrap: nowrap; gap: 1vw; }
@@ -3547,10 +3547,10 @@
           return;
         }
         try {
-          // about 1/6 of the screen area; wide shape so the digits can be 3/4 of the window height
-          const area = (window.screen.availWidth * window.screen.availHeight) / 6;
-          const width = Math.round(Math.sqrt(area * 3.8));
-          const pip = await window.documentPictureInPicture.requestWindow({ width, height: Math.round(width / 3.8), preferInitialWindowPlacement: true });
+          // about 1/8 of the screen area; wide shape so the digits can be 2/3 of the window height
+          const area = (window.screen.availWidth * window.screen.availHeight) / 8;
+          const width = Math.round(Math.sqrt(area * 3.4));
+          const pip = await window.documentPictureInPicture.requestWindow({ width, height: Math.round(width / 3.4), preferInitialWindowPlacement: true });
           const wasRunning = timer.running;
           timerStop();
           [...document.querySelectorAll('style, link[rel="stylesheet"]')].forEach(n => pip.document.head.appendChild(n.cloneNode(true)));
