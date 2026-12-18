@@ -1,0 +1,3227 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Training Program Designer｜研修時間配分ダッシュボード</title>
+  <style>
+    /* ==========================================================================
+       Design Tokens & Base Styles
+       落ち着いた教育機関向けダッシュボード（白・明るいグレー基調、ネイビー・ブルー・ティール）
+       ========================================================================== */
+    :root {
+      --bg-page: #f4f6f9;
+      --bg-surface: #ffffff;
+      --bg-subtle: #f8fafc;
+      --bg-muted: #edf2f7;
+      --border-color: #dbe2ea;
+      --border-strong: #cbd5e1;
+
+      --text-primary: #1e293b;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+
+      --navy: #1b365d;
+      --navy-hover: #132744;
+      --blue: #2563eb;
+      --blue-soft: #eff6ff;
+      --teal: #0d9488;
+      --teal-soft: #f0fdfa;
+
+      --warn-bg: #fffbeb;
+      --warn-border: #fcd34d;
+      --warn-text: #92400e;
+
+      --danger: #dc2626;
+      --danger-bg: #fef2f2;
+      --danger-border: #fca5a5;
+      --danger-text: #991b1b;
+
+      --success: #059669;
+      --success-bg: #ecfdf5;
+
+      /* 活動種別カラー（スライダー・タイムライン・ドーナツグラフ・一覧で統一） */
+      --cat-intro: #0d9488;        /* 導入・アイスブレイク: ティール */
+      --cat-lecture: #1e40af;      /* 講義・知識のインプット: ネイビーブルー */
+      --cat-individual: #0284c7;   /* 個人ワーク: スカイブルー */
+      --cat-group: #4f46e5;        /* グループワーク: インディゴ */
+      --cat-presentation: #7c3aed; /* 発表・共有: バイオレット */
+      --cat-reflection: #d97706;   /* 評価・振り返り: アンバー */
+      --cat-break: #64748b;        /* 休憩・予備時間: スレート */
+      --cat-other: #059669;        /* その他: エメラルド */
+
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --radius-lg: 14px;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.06);
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Kaku Gothic ProN", "Hiragino Sans", Meiryo, "Noto Sans JP", sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: var(--font-sans);
+      background-color: var(--bg-page);
+      color: var(--text-primary);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ==========================================================================
+       Header
+       ========================================================================== */
+    .app-header {
+      background-color: var(--navy);
+      color: #ffffff;
+      padding: 14px 20px;
+      box-shadow: var(--shadow-md);
+      position: sticky;
+      top: 0;
+      z-index: 50;
+    }
+
+    .header-inner {
+      max-width: 1400px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px 20px;
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.14);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      margin: 0;
+      font-size: 1.05rem;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      line-height: 1.25;
+    }
+
+    .brand-subtitle {
+      font-size: 0.75rem;
+      color: #cbd5e1;
+      display: block;
+    }
+
+    .header-title-input-wrap {
+      flex: 1 1 260px;
+      max-width: 440px;
+    }
+
+    input[type="text"].header-title-input {
+      width: 100%;
+      padding: 8px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      background: rgba(255, 255, 255, 0.12);
+      color: #ffffff;
+      font-size: 0.92rem;
+      font-family: inherit;
+      transition: background-color 0.15s, border-color 0.15s;
+    }
+
+    input[type="text"].header-title-input::placeholder {
+      color: #cbd5e1;
+      opacity: 1;
+    }
+
+    input[type="text"].header-title-input:hover {
+      background: rgba(255, 255, 255, 0.18);
+      border-color: rgba(255, 255, 255, 0.45);
+    }
+
+    input[type="text"].header-title-input:focus {
+      outline: none;
+      background: rgba(255, 255, 255, 0.2);
+      border-color: #93c5fd;
+      box-shadow: 0 0 0 3px rgba(147, 197, 253, 0.25);
+    }
+
+    /* Facilitator timer */
+    .timer-panel {
+      position: fixed;
+      right: 16px;
+      bottom: 16px;
+      width: 300px;
+      max-width: calc(100vw - 32px);
+      z-index: 900;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.25);
+      padding: 14px 16px 16px;
+      display: none;
+      color: var(--text-primary);
+    }
+    .timer-panel.is-open { display: block; }
+    .timer-panel.is-detached { position: static; width: auto; max-width: none; border: 0; border-radius: 0; box-shadow: none; display: block; min-height: 100vh; box-sizing: border-box; }
+    .timer-head-btns { display: flex; gap: 4px; align-items: center; }
+    .timer-detach { border: 0; background: transparent; font-size: 1rem; cursor: pointer; color: inherit; }
+    .activity-item, .program-table tbody tr { cursor: pointer; }
+    .timer-selected { outline: 2px solid var(--blue); outline-offset: -2px; }
+    .timer-head { display: flex; justify-content: space-between; align-items: center; font-size: 0.8rem; color: var(--text-muted); }
+    .timer-close { border: 0; background: transparent; font-size: 1.1rem; cursor: pointer; color: inherit; }
+    .timer-name { font-weight: 700; font-size: 1rem; margin: 8px 0 0; min-height: 1.4em; }
+    .timer-clock { font-family: var(--font-mono); font-size: 3rem; font-weight: 700; text-align: center; line-height: 1.2; margin: 6px 0; font-variant-numeric: tabular-nums; }
+    .timer-clock.is-over { color: #dc2626; }
+    .timer-bar { height: 8px; border-radius: 4px; background: var(--bg-muted); overflow: hidden; }
+    .timer-bar-fill { height: 100%; width: 0; background: var(--blue); transition: width 0.3s linear; }
+    .timer-next { font-size: 0.8rem; color: var(--text-muted); margin: 8px 0 10px; min-height: 1.2em; }
+    .timer-ctrls { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
+
+    .header-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .lang-select {
+      padding: 7px 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      background-color: rgba(255, 255, 255, 0.12);
+      color: #ffffff;
+      font-size: 0.84rem;
+      font-family: inherit;
+      cursor: pointer;
+    }
+
+    .lang-select option {
+      color: var(--text-primary);
+      background-color: #ffffff;
+    }
+
+    .header-nav-wrap {
+      max-width: 1400px;
+      margin: 10px auto 0;
+      padding-top: 10px;
+      border-top: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    .header-nav {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+      padding-bottom: 2px;
+    }
+
+    .header-nav::-webkit-scrollbar {
+      display: none;
+    }
+
+    .header-nav-link {
+      color: #dbeafe;
+      text-decoration: none;
+      font-size: 0.8rem;
+      font-weight: 600;
+      padding: 6px 11px;
+      border-radius: var(--radius-sm);
+      white-space: nowrap;
+      transition: background-color 0.15s, color 0.15s;
+    }
+
+    .header-nav-link:hover,
+    .header-nav-link:focus-visible {
+      background-color: rgba(255, 255, 255, 0.16);
+      color: #ffffff;
+      outline: none;
+    }
+
+    .header-nav-link.is-active {
+      background-color: rgba(255, 255, 255, 0.22);
+      color: #ffffff;
+    }
+
+    section[id^="sec-"] {
+      scroll-margin-top: 130px;
+    }
+
+    /* ==========================================================================
+       Buttons & Form Controls
+       ========================================================================== */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 7px 13px;
+      border-radius: var(--radius-sm);
+      border: 1px solid transparent;
+      font-size: 0.84rem;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+      transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+      white-space: nowrap;
+      min-height: 36px;
+    }
+
+    .btn-header {
+      background: rgba(255, 255, 255, 0.14);
+      color: #ffffff;
+      border-color: rgba(255, 255, 255, 0.22);
+    }
+
+    .btn-header:hover {
+      background: rgba(255, 255, 255, 0.24);
+    }
+
+    .btn-header-danger {
+      background: rgba(220, 38, 38, 0.25);
+      color: #fecaca;
+      border-color: rgba(252, 165, 165, 0.35);
+    }
+
+    .btn-header-danger:hover {
+      background: rgba(220, 38, 38, 0.45);
+      color: #ffffff;
+    }
+
+    .btn-primary {
+      background-color: var(--navy);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover {
+      background-color: var(--navy-hover);
+    }
+
+    .btn-secondary {
+      background-color: var(--bg-surface);
+      color: var(--text-primary);
+      border-color: var(--border-strong);
+    }
+
+    .btn-secondary:hover {
+      background-color: var(--bg-subtle);
+      border-color: var(--navy);
+    }
+
+    .btn-teal {
+      background-color: var(--teal);
+      color: #ffffff;
+    }
+
+    .btn-teal:hover {
+      background-color: #0f766e;
+    }
+
+    .btn-icon {
+      padding: 6px;
+      min-width: 34px;
+      min-height: 34px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-color);
+      background: var(--bg-surface);
+      color: var(--text-secondary);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background-color 0.15s, color 0.15s, border-color 0.15s;
+    }
+
+    .btn-icon:hover:not(:disabled) {
+      background: var(--bg-muted);
+      color: var(--navy);
+      border-color: var(--border-strong);
+    }
+
+    .btn-icon:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+
+    .btn-icon.is-locked {
+      background-color: var(--navy);
+      color: #ffffff;
+      border-color: var(--navy);
+    }
+
+    .btn-icon.btn-delete:hover:not(:disabled) {
+      background-color: var(--danger-bg);
+      color: var(--danger);
+      border-color: var(--danger-border);
+    }
+
+    input[type="text"],
+    input[type="number"],
+    input[type="time"],
+    select,
+    textarea {
+      font-family: inherit;
+      font-size: 0.9rem;
+      color: var(--text-primary);
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      padding: 7px 10px;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--blue);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+    }
+
+    input:disabled, select:disabled {
+      background-color: var(--bg-muted);
+      color: var(--text-muted);
+      cursor: not-allowed;
+    }
+
+    /* ==========================================================================
+       Layout Containers & Cards
+       ========================================================================== */
+    .main-container {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-sm);
+      padding: 18px 20px;
+    }
+
+    .card-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--bg-muted);
+    }
+
+    .card-title {
+      margin: 0;
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--navy);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .card-badge {
+      font-size: 0.74rem;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--bg-muted);
+      color: var(--text-secondary);
+    }
+
+    /* ==========================================================================
+       B. 研修基本設定
+       ========================================================================== */
+    .settings-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 16px;
+      align-items: end;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .form-label {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .duration-input-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .duration-input-row input {
+      width: 96px;
+      font-weight: 600;
+    }
+
+    .quick-mins {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-top: 4px;
+    }
+
+    .chip-btn {
+      padding: 3px 8px;
+      font-size: 0.75rem;
+      border-radius: 999px;
+      border: 1px solid var(--border-color);
+      background: var(--bg-subtle);
+      color: var(--text-secondary);
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    .chip-btn:hover {
+      border-color: var(--blue);
+      color: var(--blue);
+      background: var(--blue-soft);
+    }
+
+    .end-time-display {
+      padding: 7px 12px;
+      border-radius: var(--radius-sm);
+      background-color: var(--bg-subtle);
+      border: 1px solid var(--border-color);
+      font-weight: 700;
+      color: var(--navy);
+      font-size: 0.95rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 38px;
+    }
+
+    .end-time-sub {
+      font-size: 0.75rem;
+      font-weight: 500;
+      color: var(--text-muted);
+    }
+
+    .preset-notice {
+      margin-top: 12px;
+      padding: 9px 12px;
+      background-color: var(--blue-soft);
+      border-left: 3px solid var(--blue);
+      border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+      font-size: 0.8rem;
+      color: var(--navy);
+    }
+
+    /* ==========================================================================
+       C. KPIカード
+       ========================================================================== */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+    }
+
+    .kpi-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-lg);
+      padding: 16px 18px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      border-top: 3px solid var(--navy);
+    }
+
+    .kpi-card.kpi-allocated { border-top-color: var(--blue); }
+    .kpi-card.kpi-remaining { border-top-color: var(--teal); }
+    .kpi-card.kpi-remaining.is-over {
+      border-top-color: var(--danger);
+      background-color: var(--danger-bg);
+      border-color: var(--danger-border);
+    }
+    .kpi-card.kpi-participatory { border-top-color: #4f46e5; }
+
+    .kpi-label {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .kpi-value {
+      font-size: 1.55rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      line-height: 1.2;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .kpi-card.is-over .kpi-value {
+      color: var(--danger);
+    }
+
+    .kpi-sub {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    /* ==========================================================================
+       D. タイムライン
+       ========================================================================== */
+    .timeline-header-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+    }
+
+    .timeline-bar-wrap {
+      width: 100%;
+      height: 44px;
+      background-color: var(--bg-muted);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      display: flex;
+      border: 1px solid var(--border-color);
+      position: relative;
+    }
+
+    .timeline-segment {
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #ffffff;
+      font-size: 0.76rem;
+      font-weight: 600;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+      padding: 0 4px;
+      border-right: 1px solid rgba(255, 255, 255, 0.35);
+      transition: width 0.2s ease, filter 0.15s ease;
+      cursor: default;
+      position: relative;
+      user-select: none;
+    }
+
+    .timeline-segment.is-clickable {
+      cursor: pointer;
+    }
+
+    .timeline-segment.is-clickable:hover,
+    .timeline-segment.is-clickable:focus-visible {
+      filter: brightness(1.1);
+      outline: none;
+    }
+
+    .timeline-segment:last-child {
+      border-right: none;
+    }
+
+    .timeline-tooltip {
+      position: fixed;
+      z-index: 250;
+      pointer-events: none;
+      background-color: var(--navy);
+      color: #ffffff;
+      padding: 10px 12px;
+      border-radius: var(--radius-md);
+      box-shadow: 0 10px 24px rgba(15, 23, 42, 0.24);
+      font-size: 0.8rem;
+      line-height: 1.45;
+      max-width: 280px;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.12s ease;
+    }
+
+    .timeline-tooltip.visible {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    .tl-tip-header {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 700;
+      font-size: 0.84rem;
+      margin-bottom: 4px;
+    }
+
+    .tl-tip-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .tl-tip-meta {
+      color: #cbd5e1;
+      font-size: 0.76rem;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .tl-tip-hint {
+      margin-top: 6px;
+      padding-top: 5px;
+      border-top: 1px solid rgba(255, 255, 255, 0.16);
+      color: #93c5fd;
+      font-size: 0.72rem;
+      font-weight: 600;
+    }
+    .activity-item {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-color);
+      border-left: 5px solid var(--navy);
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      transition: box-shadow 0.25s ease, background-color 0.25s ease, border-color 0.25s ease;
+    }
+
+    .activity-item.is-locked-card {
+      background: #f1f5f9;
+    }
+
+    .activity-item.is-highlighted {
+      background-color: var(--blue-soft);
+      border-color: var(--blue);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.2);
+    }
+
+    .activity-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      margin-left: auto;
+    }
+
+    .activity-bottom-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .activity-time-tag {
+      font-size: 0.76rem;
+      font-family: var(--font-mono);
+      color: var(--text-secondary);
+      background: var(--bg-surface);
+      border: 1px solid var(--border-color);
+      padding: 3px 7px;
+      border-radius: var(--radius-sm);
+      white-space: nowrap;
+    }
+
+    .slider-wrap {
+      flex: 1 1 160px;
+      display: flex;
+      align-items: center;
+    }
+
+    .activity-slider {
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+
+    .activity-mins-wrap {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .activity-mins-input {
+      width: 72px;
+      text-align: right;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      padding: 5px 8px;
+    }
+
+    .mins-unit {
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+    }
+
+    .add-activity-bar {
+      margin-top: 14px;
+      display: flex;
+      justify-content: flex-start;
+    }
+
+    /* ==========================================================================
+       F. 活動構成比 (SVGドーナツグラフ)
+       ========================================================================== */
+    .donut-layout {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 20px;
+    }
+
+    .donut-svg-wrap {
+      position: relative;
+      width: 200px;
+      height: 200px;
+      flex-shrink: 0;
+    }
+
+    .donut-svg {
+      width: 100%;
+      height: 100%;
+      transform: rotate(-90deg);
+    }
+
+    .donut-center {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      pointer-events: none;
+      padding: 20px;
+    }
+
+    .donut-center-value {
+      font-size: 1.3rem;
+      font-weight: 700;
+      color: var(--navy);
+      line-height: 1.15;
+    }
+
+    .donut-center-value.is-over {
+      color: var(--danger);
+    }
+
+    .donut-center-label {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .donut-legend {
+      flex: 1 1 200px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.83rem;
+    }
+
+    .legend-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .legend-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 3px;
+      flex-shrink: 0;
+    }
+
+    .legend-name {
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .legend-val {
+      font-variant-numeric: tabular-nums;
+      color: var(--text-secondary);
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    /* ==========================================================================
+       G. 研修設計の確認ポイント
+       ========================================================================== */
+    .checkpoints-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .checkpoint-box {
+      padding: 11px 13px;
+      border-radius: var(--radius-md);
+      font-size: 0.85rem;
+      line-height: 1.5;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+    }
+
+    .checkpoint-box.type-danger {
+      background-color: var(--danger-bg);
+      border: 1px solid var(--danger-border);
+      color: var(--danger-text);
+    }
+
+    .checkpoint-box.type-warn {
+      background-color: var(--warn-bg);
+      border: 1px solid var(--warn-border);
+      color: var(--warn-text);
+    }
+
+    .checkpoint-box.type-prompt {
+      background-color: var(--bg-subtle);
+      border: 1px solid var(--border-color);
+      border-left: 3px solid var(--teal);
+      color: var(--text-primary);
+    }
+
+    .checkpoint-icon {
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+
+    .educational-principle-note {
+      margin-top: 12px;
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      border-top: 1px solid var(--bg-muted);
+      padding-top: 10px;
+    }
+
+    /* ==========================================================================
+       H. プログラム一覧テーブル
+       ========================================================================== */
+    .table-responsive {
+      width: 100%;
+      overflow-x: auto;
+    }
+
+    .program-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.86rem;
+      min-width: 720px;
+    }
+
+    .program-table th,
+    .program-table td {
+      padding: 10px 12px;
+      text-align: left;
+      border-bottom: 1px solid var(--border-color);
+      vertical-align: middle;
+    }
+
+    .program-table th {
+      background-color: var(--bg-subtle);
+      color: var(--text-secondary);
+      font-weight: 700;
+      font-size: 0.8rem;
+      white-space: nowrap;
+    }
+
+    .program-table tbody tr:hover {
+      background-color: #f8fafc;
+    }
+
+    .program-table tfoot td {
+      background-color: var(--bg-muted);
+      font-weight: 700;
+      color: var(--navy);
+    }
+
+    .type-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-color);
+      white-space: nowrap;
+    }
+
+    .type-pill-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+    }
+
+    .objective-input {
+      width: 100%;
+      min-width: 180px;
+      font-size: 0.84rem;
+      padding: 6px 9px;
+    }
+
+    /* ==========================================================================
+       I. データ出力
+       ========================================================================== */
+    .export-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .tab-btn {
+      padding: 7px 14px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-color);
+      background: var(--bg-subtle);
+      color: var(--text-secondary);
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    .tab-btn.active {
+      background: var(--navy);
+      color: #ffffff;
+      border-color: var(--navy);
+    }
+
+    .export-textarea {
+      width: 100%;
+      min-height: 200px;
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      line-height: 1.5;
+      background-color: var(--bg-subtle);
+      resize: vertical;
+    }
+
+    .export-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    /* ==========================================================================
+       Toast & Custom Modal (No alert/confirm)
+       ========================================================================== */
+    .toast-container {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      z-index: 200;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .toast {
+      background-color: var(--navy);
+      color: #ffffff;
+      padding: 10px 16px;
+      border-radius: var(--radius-md);
+      font-size: 0.86rem;
+      font-weight: 500;
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.2);
+      max-width: 340px;
+    }
+
+    .toast.is-error {
+      background-color: var(--danger);
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.5);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 300;
+      padding: 16px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-box {
+      background: var(--bg-surface);
+      border-radius: var(--radius-lg);
+      max-width: 420px;
+      width: 100%;
+      padding: 20px 22px;
+      box-shadow: 0 12px 30px rgba(15, 23, 42, 0.2);
+    }
+
+    .modal-title {
+      margin: 0 0 8px 0;
+      font-size: 1.05rem;
+      color: var(--navy);
+    }
+
+    .modal-message {
+      margin: 0 0 18px 0;
+      font-size: 0.88rem;
+      color: var(--text-secondary);
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+
+    /* ==========================================================================
+       Footer
+       ========================================================================== */
+    .app-footer {
+      max-width: 1400px;
+      margin: 0 auto 28px;
+      padding: 0 20px;
+      text-align: center;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    /* ==========================================================================
+       Responsive Design
+       ========================================================================== */
+    @media (max-width: 1024px) {
+      .workspace-grid {
+        grid-template-columns: 1fr;
+      }
+      .kpi-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    @media (max-width: 640px) {
+      .main-container {
+        padding: 12px;
+        gap: 14px;
+      }
+      .card {
+        padding: 14px;
+      }
+      .kpi-grid {
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+      }
+      .kpi-value {
+        font-size: 1.25rem;
+      }
+      .header-title-input-wrap {
+        max-width: none;
+        flex: 1 1 100%;
+      }
+      .activity-type-select {
+        flex: 1 1 100%;
+      }
+      .activity-actions {
+        margin-left: 0;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- A. ヘッダー -->
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand-group">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"></circle>
+            <polyline points="12 6 12 12 16 14"></polyline>
+          </svg>
+        </div>
+        <div>
+          <h1 class="brand-title" id="ui-app-title">Training Program Designer</h1>
+          <span class="brand-subtitle" id="ui-app-subtitle">研修時間配分ダッシュボード</span>
+        </div>
+      </div>
+
+      <div class="header-title-input-wrap">
+        <input type="text" id="training-title" class="header-title-input" placeholder="研修タイトルを入力..." aria-label="Training Title">
+      </div>
+
+      <div class="header-controls">
+        <select id="lang-select" class="lang-select" aria-label="Language">
+          <option value="ja">日本語</option>
+          <option value="pt-BR">Português (BR)</option>
+          <option value="es">Español</option>
+        </select>
+        <button type="button" id="btn-timer" class="btn btn-header" aria-expanded="false" aria-controls="timer-panel">⏱ タイマー</button>
+        <button type="button" id="btn-save" class="btn btn-header">保存</button>
+        <button type="button" id="btn-load" class="btn btn-header">再開</button>
+        <button type="button" id="btn-reset" class="btn btn-header-danger">リセット</button>
+      </div>
+    </div>
+    <nav class="header-nav-wrap" aria-label="Section Navigation">
+      <div class="header-nav" id="header-nav">
+        <a href="#sec-basic" class="header-nav-link" id="nav-basic">研修基本設定</a>
+        <a href="#sec-timeline" class="header-nav-link" id="nav-timeline">タイムライン</a>
+        <a href="#sec-activities" class="header-nav-link" id="nav-activities">活動別時間配分</a>
+        <a href="#sec-donut" class="header-nav-link" id="nav-donut">活動構成比</a>
+        <a href="#sec-checkpoints" class="header-nav-link" id="nav-checkpoints">研修設計の確認ポイント</a>
+        <a href="#sec-table" class="header-nav-link" id="nav-table">プログラム一覧</a>
+        <a href="#sec-export" class="header-nav-link" id="nav-export">データ出力</a>
+      </div>
+    </nav>
+  </header>
+
+  <main class="main-container">
+
+    <!-- B. 研修基本設定 -->
+    <section class="card" id="sec-basic" aria-labelledby="ui-sec-basic">
+      <div class="card-header">
+        <h2 class="card-title" id="ui-sec-basic">研修基本設定</h2>
+      </div>
+      <div class="settings-grid">
+        <div class="form-group">
+          <label class="form-label" for="total-minutes" id="ui-lbl-total-mins">研修全体の時間（分）</label>
+          <div class="duration-input-row">
+            <input type="number" id="total-minutes" min="10" max="1440" step="5" value="180">
+            <span class="mins-unit" id="ui-unit-mins-1">分</span>
+          </div>
+          <div class="quick-mins" id="quick-mins-group">
+            <button type="button" class="chip-btn" data-mins="60">60</button>
+            <button type="button" class="chip-btn" data-mins="90">90</button>
+            <button type="button" class="chip-btn" data-mins="120">120</button>
+            <button type="button" class="chip-btn" data-mins="180">180</button>
+            <button type="button" class="chip-btn" data-mins="360">360</button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="start-time" id="ui-lbl-start-time">開始時刻</label>
+          <input type="time" id="start-time" value="09:00">
+        </div>
+
+        <div class="form-group">
+          <span class="form-label" id="ui-lbl-end-time">終了時刻（自動計算）</span>
+          <div class="end-time-display">
+            <span id="end-time-value">12:00</span>
+            <span class="end-time-sub" id="end-time-actual"></span>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="pattern-select" id="ui-lbl-pattern">研修パターン（参考プリセット）</label>
+          <select id="pattern-select"></select>
+        </div>
+      </div>
+
+      <div class="preset-notice" id="ui-preset-notice">
+        ※プリセットは学習用の参考例であり、推奨比率や理想的な時間配分を示すものではありません。選択後はすべての活動と時間を自由に変更できます。
+      </div>
+    </section>
+
+    <!-- C. KPIカード -->
+    <section class="kpi-grid" aria-label="Key Performance Indicators">
+      <div class="kpi-card">
+        <span class="kpi-label" id="ui-kpi-total-lbl">研修全体の時間</span>
+        <span class="kpi-value" id="kpi-total-val">180分</span>
+        <span class="kpi-sub" id="kpi-total-sub">3時間0分</span>
+      </div>
+      <div class="kpi-card kpi-allocated">
+        <span class="kpi-label" id="ui-kpi-alloc-lbl">配分済み時間</span>
+        <span class="kpi-value" id="kpi-alloc-val">180分</span>
+        <span class="kpi-sub" id="kpi-alloc-sub">100%</span>
+      </div>
+      <div class="kpi-card kpi-remaining" id="kpi-rem-card">
+        <span class="kpi-label" id="kpi-rem-lbl">残り時間</span>
+        <span class="kpi-value" id="kpi-rem-val">0分</span>
+        <span class="kpi-sub" id="kpi-rem-sub">過不足なし</span>
+      </div>
+      <div class="kpi-card kpi-participatory">
+        <span class="kpi-label" id="ui-kpi-part-lbl">参加型活動の割合</span>
+        <span class="kpi-value" id="kpi-part-val">0%</span>
+        <span class="kpi-sub" id="kpi-part-sub">ワーク・発表・振り返り等</span>
+      </div>
+    </section>
+
+    <!-- D. タイムライン -->
+    <section class="card" id="sec-timeline" aria-labelledby="ui-sec-timeline">
+      <div class="card-header">
+        <h2 class="card-title" id="ui-sec-timeline">タイムライン</h2>
+        <span class="card-badge" id="timeline-range-badge">09:00 - 12:00</span>
+      </div>
+      <div class="timeline-header-meta">
+        <span id="tl-start-label">09:00</span>
+        <span id="tl-end-label">12:00</span>
+      </div>
+      <div class="timeline-bar-wrap" id="timeline-bar" role="img" aria-label="Training Timeline"></div>
+      <div class="timeline-scale" id="timeline-scale"></div>
+      <div class="timeline-alert" id="timeline-alert"></div>
+    </section>
+
+    <!-- 2カラムワークスペース (E: 左 / F, G: 右) -->
+    <div class="workspace-grid">
+
+      <!-- E. 活動別時間配分 -->
+      <section class="card" id="sec-activities" aria-labelledby="ui-sec-activities">
+        <div class="card-header">
+          <h2 class="card-title" id="ui-sec-activities">活動別時間配分</h2>
+          <span class="card-badge" id="activities-count-badge">0 件</span>
+        </div>
+        <div class="activity-list" id="activity-list"></div>
+        <div class="add-activity-bar">
+          <button type="button" id="btn-add-activity" class="btn btn-primary">＋ 活動を追加</button>
+        </div>
+      </section>
+
+      <!-- 右カラム -->
+      <div class="right-column">
+        <!-- F. 活動構成比 -->
+        <section class="card" id="sec-donut" aria-labelledby="ui-sec-donut">
+          <div class="card-header">
+            <h2 class="card-title" id="ui-sec-donut">活動構成比</h2>
+            <span class="card-badge" id="donut-status-badge"></span>
+          </div>
+          <div class="donut-layout">
+            <div class="donut-svg-wrap">
+              <svg class="donut-svg" viewBox="0 0 180 180" id="donut-svg" aria-label="Activity Composition Chart"></svg>
+              <div class="donut-center">
+                <span class="donut-center-value" id="donut-center-val">180分</span>
+                <span class="donut-center-label" id="donut-center-lbl">配分済み</span>
+              </div>
+            </div>
+            <div class="donut-legend" id="donut-legend"></div>
+          </div>
+        </section>
+
+        <!-- G. 研修設計の確認ポイント -->
+        <section class="card" id="sec-checkpoints" aria-labelledby="ui-sec-checkpoints">
+          <div class="card-header">
+            <h2 class="card-title" id="ui-sec-checkpoints">研修設計の確認ポイント</h2>
+          </div>
+          <div class="checkpoints-list" id="checkpoints-list"></div>
+          <p class="educational-principle-note" id="ui-edu-note">
+            ※このツールは研修設計の気づきを支援するものであり、時間配分の正解を判定したり点数化したりするものではありません。研修目的と到達目標に照らしてご判断ください。
+          </p>
+        </section>
+      </div>
+    </div>
+
+    <!-- H. プログラム一覧 -->
+    <section class="card" id="sec-table" aria-labelledby="ui-sec-table">
+      <div class="card-header">
+        <h2 class="card-title" id="ui-sec-table">プログラム一覧</h2>
+        <span class="card-badge" id="ui-table-hint">到達目標は表内で直接入力できます</span>
+      </div>
+      <div class="table-responsive">
+        <table class="program-table">
+          <thead>
+            <tr>
+              <th id="th-start">開始時刻</th>
+              <th id="th-end">終了時刻</th>
+              <th id="th-duration">所要時間</th>
+              <th id="th-name">活動名</th>
+              <th id="th-type">活動種別</th>
+              <th id="th-objective">対応する到達目標（任意）</th>
+            </tr>
+          </thead>
+          <tbody id="program-tbody"></tbody>
+          <tfoot id="program-tfoot"></tfoot>
+        </table>
+      </div>
+    </section>
+
+    <!-- I. データ出力 -->
+    <section class="card" id="sec-export" aria-labelledby="ui-sec-export">
+      <div class="card-header">
+        <h2 class="card-title" id="ui-sec-export">データ出力</h2>
+      </div>
+      <div class="export-tabs" role="tablist">
+        <button type="button" class="tab-btn active" data-tab="handover" id="tab-handover">研修企画支援Skills 引継ぎ用</button>
+        <button type="button" class="tab-btn" data-tab="markdown" id="tab-markdown">Markdown</button>
+        <button type="button" class="tab-btn" data-tab="csv" id="tab-csv">CSV</button>
+      </div>
+      <textarea id="export-output" class="export-textarea" readonly aria-label="Exported Data"></textarea>
+      <div class="export-actions">
+        <button type="button" id="btn-copy-export" class="btn btn-teal">クリップボードにコピー</button>
+        <button type="button" id="btn-download-export" class="btn btn-secondary">ファイルとして保存</button>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="app-footer" id="ui-footer">
+    Training Program Designer — Offline Educational Tool for Instructional Design
+  </footer>
+
+  <!-- Toast Notification Container -->
+  <div class="timer-panel" id="timer-panel" role="dialog" aria-label="Timer">
+    <div class="timer-head"><span id="timer-progress-label"></span><span class="timer-head-btns"><button type="button" class="timer-detach" id="timer-detach" title="別ウィンドウに切り離す（常に最前面）">⧉</button><button type="button" class="timer-close" id="timer-close" aria-label="Close">×</button></span></div>
+    <p class="timer-name" id="timer-name"></p>
+    <div class="timer-clock" id="timer-clock" aria-live="off">00:00</div>
+    <div class="timer-bar"><div class="timer-bar-fill" id="timer-bar-fill"></div></div>
+    <p class="timer-next" id="timer-next"></p>
+    <div class="timer-ctrls">
+      <button type="button" class="btn btn-secondary" id="timer-prev">⏮</button>
+      <button type="button" class="btn btn-primary" id="timer-toggle">開始</button>
+      <button type="button" class="btn btn-secondary" id="timer-skip">⏭</button>
+      <button type="button" class="btn btn-secondary" id="timer-reset">↺</button>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toast-container" aria-live="polite"></div>
+
+  <!-- Timeline Hover Popup Tooltip -->
+  <div class="timeline-tooltip" id="timeline-tooltip" role="tooltip" aria-hidden="true"></div>
+
+  <!-- Custom Confirmation Modal (No window.confirm) -->
+  <div class="modal-backdrop" id="confirm-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-box">
+      <h3 class="modal-title" id="modal-title">確認</h3>
+      <p class="modal-message" id="modal-message"></p>
+      <div class="modal-actions">
+        <button type="button" id="modal-cancel" class="btn btn-secondary">キャンセル</button>
+        <button type="button" id="modal-ok" class="btn btn-primary">実行する</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* ========================================================================
+         1. Activity Categories & Colors (Unified across UI)
+         ======================================================================== */
+      const CATEGORIES = [
+        { id: 'intro',        color: '#0d9488', participatory: true  },
+        { id: 'lecture',      color: '#1e40af', participatory: false },
+        { id: 'individual',   color: '#0284c7', participatory: true  },
+        { id: 'group',        color: '#4f46e5', participatory: true  },
+        { id: 'presentation', color: '#7c3aed', participatory: true  },
+        { id: 'reflection',   color: '#d97706', participatory: true  },
+        { id: 'break',        color: '#64748b', participatory: false },
+        { id: 'other',        color: '#059669', participatory: false }
+      ];
+
+      const CATEGORY_MAP = {};
+      CATEGORIES.forEach(c => { CATEGORY_MAP[c.id] = c; });
+
+      /* ========================================================================
+         2. Internationalization Dictionary (ja / pt-BR / es)
+         ======================================================================== */
+      const I18N = {
+        ja: {
+          appTitle: 'Training Program Designer',
+          appSubtitle: '研修時間配分ダッシュボード',
+          titlePlaceholder: '研修タイトルを入力（例：新任管理職向けコミュニケーション研修）',
+          btnSave: '保存',
+          btnLoad: '再開',
+          btnReset: 'リセット',
+          secBasic: '研修基本設定',
+          lblTotalMins: '研修全体の時間（分）',
+          unitMin: '分',
+          unitHourMin: (h, m) => h > 0 ? `${h}時間${m}分` : `${m}分`,
+          lblStartTime: '開始時刻',
+          lblEndTime: '終了時刻（自動計算）',
+          actualEndPrefix: '配分終了: ',
+          lblPattern: '研修パターン（参考プリセット）',
+          presetNotice: '※プリセットは学習用の参考例であり、推奨比率や理想的な時間配分を示すものではありません。選択後はすべての活動と時間を自由に変更できます。',
+          kpiTotalLbl: '研修全体の時間',
+          kpiAllocLbl: '配分済み時間',
+          kpiRemLbl: '残り時間',
+          kpiOverLbl: '超過時間',
+          kpiExactSub: '過不足なく配分済み',
+          kpiRemSub: '未配分の時間があります',
+          kpiOverSub: '全体時間を超過しています',
+          kpiPartLbl: '参加型活動の割合',
+          kpiPartSub: '導入・ワーク・発表・振り返り',
+          secTimeline: 'タイムライン',
+          unallocated: '未配分',
+          overtime: '超過',
+          tlClickHint: 'クリックして活動設定へ移動',
+          tlOverAlert: (m) => `警告：配分済み時間が研修全体の時間を ${m} 分超過しています。`,
+          tlUnallocInfo: (m) => `未配分時間が ${m} 分残っています。`,
+          secActivities: '活動別時間配分',
+          countUnit: (n) => `${n} 件`,
+          btnAddActivity: '＋ 活動を追加',
+          newActivityName: '新しい活動',
+          lockTitle: '時間を固定／解除',
+          moveUpTitle: '上へ移動',
+          moveDownTitle: '下へ移動',
+          deleteTitle: '削除',
+          secDonut: '活動構成比',
+          donutAllocated: '配分済み',
+          donutOverBadge: (m) => `超過 +${m}分`,
+          donutUnallocBadge: (m) => `未配分 ${m}分`,
+          donutBalancedBadge: '過不足なし',
+          secCheckpoints: '研修設計の確認ポイント',
+          eduNote: '※このツールは研修設計の気づきを支援するものであり、時間配分の正解を判定したり点数化したりするものではありません。研修目的と到達目標に照らしてご判断ください。',
+          secTable: 'プログラム一覧',
+          tableHint: '対応する到達目標は表内で直接入力できます',
+          thStart: '開始時刻',
+          thEnd: '終了時刻',
+          thDuration: '所要時間',
+          thName: '活動名',
+          thType: '活動種別',
+          thObjective: '対応する到達目標（任意）',
+          objectivePlaceholder: '例：目標1 課題の構造を説明できる',
+          tableTotal: '合計',
+          secExport: 'データ出力',
+          tabHandover: '研修企画支援Skills 引継ぎ用',
+          tabMarkdown: 'Markdown',
+          tabCsv: 'CSV',
+          btnCopy: 'クリップボードにコピー',
+          btnDownload: 'ファイルとして保存',
+          toastSaved: '現在の設計をブラウザに保存しました。',
+          toastLoaded: '保存済みの設計を読み込みました。',
+          toastNoSave: '保存されたデータが見つかりません。',
+          toastReset: '初期状態にリセットしました。',
+          toastCopied: 'クリップボードにコピーしました。',
+          toastCopyFail: 'コピーに失敗しました。手動で選択してコピーしてください。',
+          toastDownloaded: 'ファイルをダウンロードしました。',
+          modalConfirmTitle: 'リセットの確認',
+          modalResetMsg: '現在の入力内容を初期状態に戻しますか？（保存済みのデータは削除されません）',
+          modalCancel: 'キャンセル',
+          modalOk: 'リセットする',
+          untitled: '（無題の研修プログラム）',
+          categories: {
+            intro: '導入・アイスブレイク',
+            lecture: '講義・知識のインプット',
+            individual: '個人ワーク',
+            group: 'グループワーク',
+            presentation: '発表・共有',
+            reflection: '評価・振り返り',
+            break: '休憩・予備時間',
+            other: 'その他'
+          },
+          patterns: {
+            lecture_focused: '講義中心型',
+            exercise_focused: '演習中心型',
+            collaborative: '協働学習型',
+            case_study: '事例検討型',
+            experiential: '体験・実践型',
+            custom: 'カスタム'
+          },
+          checkpoints: {
+            overtime: (m) => `配分済み時間が研修全体の時間を ${m} 分超過しています。活動時間の調整、内容の優先順位付け、または全体時間の見直しを検討してください。`,
+            unallocated: (m) => `未配分の時間が ${m} 分あります。振り返りや予備時間、または演習の拡充に充てるか検討してみてください。`,
+            noActivities: '活動がまだ登録されていません。「＋ 活動を追加」からプログラムを構成してください。',
+            highLecture: '講義・インプットの比率が高めです。到達目標に対して、参加者が理解を確認したり実践したりする時間は十分ですか？',
+            noReflection: '「評価・振り返り」が含まれていません。学んだことを現場での実践につなげる振り返りや、成果を確認する機会は必要ありませんか？',
+            noBreakLong: '研修時間が長めですが「休憩・予備時間」がありません。活動が予定より長引いた場合の対応や、集中力を維持するための休憩を考えていますか？',
+            noIntro: '「導入・アイスブレイク」がありません。参加者が研修の目的を共有し、安心して学び始めるための時間は必要ありませんか？',
+            noPresentation: 'ワークに対して「発表・共有」の時間が設定されていません。他者の視点から学びを深めたり、活動の成果を確認したりする時間は確保されていますか？',
+            generalGoal: '各活動の時間配分は、設定した研修目的と到達目標の達成にバランスよく結びついていますか？'
+          },
+          exportLabels: {
+            handoverHeader: '=== 研修企画支援Skills 引継ぎ用データ ===',
+            title: '研修タイトル',
+            totalTime: '研修全体の時間',
+            schedule: '予定時刻',
+            allocatedTime: '配分済み時間',
+            timeDiff: '未配分・超過状況',
+            diffExact: '過不足なし（0分）',
+            diffRem: (m) => `未配分 ${m}分`,
+            diffOver: (m) => `超過 +${m}分`,
+            participatoryRatio: '参加型活動の割合',
+            composition: '活動種別ごとの構成',
+            programOrder: '活動順序・時間配分・到達目標との対応',
+            objectiveNone: '（未設定）'
+          }
+        },
+
+        'pt-BR': {
+          appTitle: 'Training Program Designer',
+          appSubtitle: 'Painel de Distribuição de Tempo de Treinamento',
+          titlePlaceholder: 'Digite o título do treinamento (ex.: Liderança e Comunicação)',
+          btnSave: 'Salvar',
+          btnLoad: 'Retomar',
+          btnReset: 'Redefinir',
+          secBasic: 'Configurações Básicas',
+          lblTotalMins: 'Duração total (minutos)',
+          unitMin: 'min',
+          unitHourMin: (h, m) => h > 0 ? `${h}h ${m}min` : `${m}min`,
+          lblStartTime: 'Horário de início',
+          lblEndTime: 'Horário de término (auto)',
+          actualEndPrefix: 'Término alocado: ',
+          lblPattern: 'Padrão de treinamento (referência)',
+          presetNotice: '* Os padrões são exemplos educacionais de referência e não representam proporções ideais ou obrigatórias. Você pode editar livremente todas as atividades e tempos.',
+          kpiTotalLbl: 'Duração Total',
+          kpiAllocLbl: 'Tempo Alocado',
+          kpiRemLbl: 'Tempo Restante',
+          kpiOverLbl: 'Tempo Excedido',
+          kpiExactSub: 'Alocação exata',
+          kpiRemSub: 'Há tempo não alocado',
+          kpiOverSub: 'Excede a duração total',
+          kpiPartLbl: 'Atividades Participativas',
+          kpiPartSub: 'Intro, práticas, apresentações e reflexão',
+          secTimeline: 'Linha do Tempo',
+          unallocated: 'Não alocado',
+          overtime: 'Excedido',
+          tlClickHint: 'Clique para ir à atividade',
+          tlOverAlert: (m) => `Atenção: O tempo alocado excede a duração total em ${m} min.`,
+          tlUnallocInfo: (m) => `Restam ${m} min ainda não alocados.`,
+          secActivities: 'Distribuição por Atividade',
+          countUnit: (n) => `${n} itens`,
+          btnAddActivity: '+ Adicionar atividade',
+          newActivityName: 'Nova atividade',
+          lockTitle: 'Fixar / Desbloquear tempo',
+          moveUpTitle: 'Mover para cima',
+          moveDownTitle: 'Mover para baixo',
+          deleteTitle: 'Excluir',
+          secDonut: 'Composição das Atividades',
+          donutAllocated: 'Alocado',
+          donutOverBadge: (m) => `Excedido +${m}min`,
+          donutUnallocBadge: (m) => `Restante ${m}min`,
+          donutBalancedBadge: 'Equilibrado',
+          secCheckpoints: 'Pontos de Reflexão do Design',
+          eduNote: '* Esta ferramenta apoia a reflexão sobre o design instrucional e não atribui notas nem define uma proporção única correta. Decida com base nos objetivos de aprendizagem.',
+          secTable: 'Cronograma do Programa',
+          tableHint: 'Os objetivos de aprendizagem podem ser editados diretamente na tabela',
+          thStart: 'Início',
+          thEnd: 'Término',
+          thDuration: 'Duração',
+          thName: 'Atividade',
+          thType: 'Categoria',
+          thObjective: 'Objetivo de Aprendizagem (opcional)',
+          objectivePlaceholder: 'Ex.: Objetivo 1 - Explicar o conceito...',
+          tableTotal: 'Total',
+          secExport: 'Exportação de Dados',
+          tabHandover: 'Texto para Skills de Planejamento',
+          tabMarkdown: 'Markdown',
+          tabCsv: 'CSV',
+          btnCopy: 'Copiar para a área de transferência',
+          btnDownload: 'Baixar arquivo',
+          toastSaved: 'Design salvo no navegador com sucesso.',
+          toastLoaded: 'Design salvo carregado com sucesso.',
+          toastNoSave: 'Nenhum dado salvo encontrado.',
+          toastReset: 'Redefinido para o estado inicial.',
+          toastCopied: 'Copiado para a área de transferência.',
+          toastCopyFail: 'Falha ao copiar. Selecione o texto manualmente.',
+          toastDownloaded: 'Arquivo baixado.',
+          modalConfirmTitle: 'Confirmar redefinição',
+          modalResetMsg: 'Deseja redefinir o programa atual para o padrão inicial? (Os dados salvos no navegador não serão apagados.)',
+          modalCancel: 'Cancelar',
+          modalOk: 'Redefinir',
+          untitled: '(Programa sem título)',
+          categories: {
+            intro: 'Introdução / Quebra-gelo',
+            lecture: 'Exposição / Conteúdo',
+            individual: 'Atividade Individual',
+            group: 'Trabalho em Grupo',
+            presentation: 'Apresentação / Partilha',
+            reflection: 'Avaliação / Reflexão',
+            break: 'Intervalo / Margem',
+            other: 'Outros'
+          },
+          patterns: {
+            lecture_focused: 'Foco em Exposição',
+            exercise_focused: 'Foco em Exercícios',
+            collaborative: 'Aprendizagem Colaborativa',
+            case_study: 'Estudo de Caso',
+            experiential: 'Experiencial / Prático',
+            custom: 'Personalizado'
+          },
+          checkpoints: {
+            overtime: (m) => `O tempo alocado excede a duração total em ${m} min. Considere ajustar as durações, priorizar conteúdos ou revisar o tempo total.`,
+            unallocated: (m) => `Há ${m} min não alocados. Considere utilizá-los para reflexão, margem de segurança ou aprofundamento prático.`,
+            noActivities: 'Nenhuma atividade cadastrada. Clique em "+ Adicionar atividade" para montar o programa.',
+            highLecture: 'A proporção de exposição é elevada. Há tempo suficiente para os participantes praticarem em relação aos objetivos?',
+            noReflection: 'Não há "Avaliação / Reflexão". Seria útil reservar um momento para consolidar o aprendizado e conectá-lo à prática?',
+            noBreakLong: 'O treinamento é longo e não inclui "Intervalo / Margem". Você já pensou no que fazer se alguma atividade atrasar ou como manter o foco?',
+            noIntro: 'Não há "Introdução / Quebra-gelo". Os participantes precisam de um momento inicial para alinhar expectativas?',
+            noPresentation: 'Há atividades práticas sem "Apresentação / Partilha". O tempo para verificar resultados e trocar percepções está garantido?',
+            generalGoal: 'A distribuição do tempo entre as atividades está alinhada ao propósito e aos objetivos de aprendizagem do treinamento?'
+          },
+          exportLabels: {
+            handoverHeader: '=== Dados de Transferência para Skills de Planejamento ===',
+            title: 'Título do Treinamento',
+            totalTime: 'Duração Total',
+            schedule: 'Horário Previsto',
+            allocatedTime: 'Tempo Alocado',
+            timeDiff: 'Saldo / Excesso de Tempo',
+            diffExact: 'Exato (0 min)',
+            diffRem: (m) => `Não alocado: ${m} min`,
+            diffOver: (m) => `Excedido: +${m} min`,
+            participatoryRatio: 'Proporção de Atividades Participativas',
+            composition: 'Composição por Categoria',
+            programOrder: 'Ordem das Atividades, Tempo e Objetivos',
+            objectiveNone: '(Não especificado)'
+          }
+        },
+
+        es: {
+          appTitle: 'Training Program Designer',
+          appSubtitle: 'Panel de Distribución del Tiempo Formativo',
+          titlePlaceholder: 'Ingrese el título de la capacitación (ej.: Comunicación Efectiva)',
+          btnSave: 'Guardar',
+          btnLoad: 'Reanudar',
+          btnReset: 'Restablecer',
+          secBasic: 'Configuración Básica',
+          lblTotalMins: 'Duración total (minutos)',
+          unitMin: 'min',
+          unitHourMin: (h, m) => h > 0 ? `${h}h ${m}min` : `${m}min`,
+          lblStartTime: 'Hora de inicio',
+          lblEndTime: 'Hora de fin (automática)',
+          actualEndPrefix: 'Fin asignado: ',
+          lblPattern: 'Patrón de capacitación (referencia)',
+          presetNotice: '* Los patrones son ejemplos de referencia para el aprendizaje y no representan proporciones ideales ni obligatorias. Puede modificar libremente todas las actividades y tiempos.',
+          kpiTotalLbl: 'Duración Total',
+          kpiAllocLbl: 'Tiempo Asignado',
+          kpiRemLbl: 'Tiempo Restante',
+          kpiOverLbl: 'Tiempo Excedido',
+          kpiExactSub: 'Asignación exacta',
+          kpiRemSub: 'Queda tiempo sin asignar',
+          kpiOverSub: 'Supera la duración total',
+          kpiPartLbl: 'Actividades Participativas',
+          kpiPartSub: 'Inicio, talleres, exposiciones y reflexión',
+          secTimeline: 'Línea de Tiempo',
+          unallocated: 'Sin asignar',
+          overtime: 'Excedido',
+          tlClickHint: 'Clic para ir a la actividad',
+          tlOverAlert: (m) => `Aviso: El tiempo asignado supera la duración total en ${m} min.`,
+          tlUnallocInfo: (m) => `Quedan ${m} min sin asignar.`,
+          secActivities: 'Distribución por Actividad',
+          countUnit: (n) => `${n} ítems`,
+          btnAddActivity: '+ Agregar actividad',
+          newActivityName: 'Nueva actividad',
+          lockTitle: 'Fijar / Desbloquear tiempo',
+          moveUpTitle: 'Subir',
+          moveDownTitle: 'Bajar',
+          deleteTitle: 'Eliminar',
+          secDonut: 'Composición de Actividades',
+          donutAllocated: 'Asignado',
+          donutOverBadge: (m) => `Excedido +${m}min`,
+          donutUnallocBadge: (m) => `Sin asignar ${m}min`,
+          donutBalancedBadge: 'Equilibrado',
+          secCheckpoints: 'Puntos de Reflexión del Diseño',
+          eduNote: '* Esta herramienta apoya la reflexión sobre el diseño formativo y no califica ni impone una distribución única correcta. Evalúe según los objetivos de aprendizaje.',
+          secTable: 'Lista del Programa',
+          tableHint: 'Los objetivos de aprendizaje se pueden editar directamente en la tabla',
+          thStart: 'Inicio',
+          thEnd: 'Fin',
+          thDuration: 'Duración',
+          thName: 'Actividad',
+          thType: 'Categoría',
+          thObjective: 'Objetivo de Aprendizaje (opcional)',
+          objectivePlaceholder: 'Ej.: Objetivo 1 - Aplicar el método...',
+          tableTotal: 'Total',
+          secExport: 'Exportación de Datos',
+          tabHandover: 'Texto para Skills de Planificación',
+          tabMarkdown: 'Markdown',
+          tabCsv: 'CSV',
+          btnCopy: 'Copiar al portapapeles',
+          btnDownload: 'Descargar archivo',
+          toastSaved: 'Diseño guardado en el navegador.',
+          toastLoaded: 'Diseño guardado cargado correctamente.',
+          toastNoSave: 'No se encontraron datos guardados.',
+          toastReset: 'Restablecido al estado inicial.',
+          toastCopied: 'Copiado al portapapeles.',
+          toastCopyFail: 'Error al copiar. Seleccione el texto manualmente.',
+          toastDownloaded: 'Archivo descargado.',
+          modalConfirmTitle: 'Confirmar restablecimiento',
+          modalResetMsg: '¿Desea restablecer el programa actual al estado inicial? (Los datos guardados no se eliminarán.)',
+          modalCancel: 'Cancelar',
+          modalOk: 'Restablecer',
+          untitled: '(Programa sin título)',
+          categories: {
+            intro: 'Introducción / Rompehielos',
+            lecture: 'Exposición / Contenidos',
+            individual: 'Trabajo Individual',
+            group: 'Trabajo en Grupo',
+            presentation: 'Presentación / Puesta en común',
+            reflection: 'Evaluación / Reflexión',
+            break: 'Pausa / Margen',
+            other: 'Otros'
+          },
+          patterns: {
+            lecture_focused: 'Centrado en Exposición',
+            exercise_focused: 'Centrado en Ejercicios',
+            collaborative: 'Aprendizaje Colaborativo',
+            case_study: 'Estudio de Casos',
+            experiential: 'Experiencial / Práctico',
+            custom: 'Personalizado'
+          },
+          checkpoints: {
+            overtime: (m) => `El tiempo asignado supera la duración total en ${m} min. Considere ajustar duraciones, priorizar contenidos o revisar el tiempo total.`,
+            unallocated: (m) => `Hay ${m} min sin asignar. Considere destinarlos a reflexión, margen de tiempo o práctica adicional.`,
+            noActivities: 'No hay actividades registradas. Use "+ Agregar actividad" para construir el programa.',
+            highLecture: 'La proporción de exposición es alta. ¿Es suficiente el tiempo para que los participantes practiquen según los objetivos?',
+            noReflection: 'No incluye "Evaluación / Reflexión". ¿No es necesario un espacio para conectar lo aprendido con la práctica?',
+            noBreakLong: 'La capacitación es extensa y no tiene "Pausa / Margen". ¿Ha previsto qué hacer si una actividad se extiende o cómo mantener la atención?',
+            noIntro: 'No incluye "Introducción / Rompehielos". ¿Necesitan los participantes un inicio para alinear el propósito?',
+            noPresentation: 'Hay trabajo práctico sin "Presentación / Puesta en común". ¿Está asegurado el tiempo para verificar resultados y compartir aprendizajes?',
+            generalGoal: '¿La distribución del tiempo responde de manera coherente al propósito y a los objetivos de aprendizaje?'
+          },
+          exportLabels: {
+            handoverHeader: '=== Datos de Transferencia para Skills de Planificación ===',
+            title: 'Título de la Capacitación',
+            totalTime: 'Duración Total',
+            schedule: 'Horario Previsto',
+            allocatedTime: 'Tiempo Asignado',
+            timeDiff: 'Saldo / Exceso de Tiempo',
+            diffExact: 'Exacto (0 min)',
+            diffRem: (m) => `Sin asignar: ${m} min`,
+            diffOver: (m) => `Excedido: +${m} min`,
+            participatoryRatio: 'Proporción de Actividades Participativas',
+            composition: 'Composición por Categoría',
+            programOrder: 'Orden de Actividades, Duración y Objetivos',
+            objectiveNone: '(No especificado)'
+          }
+        }
+      };
+
+      /* ========================================================================
+         3. Training Pattern Presets (Reference Examples Only)
+            weights are proportional and scaled to current totalMinutes in 5-min steps
+         ======================================================================== */
+      const PRESETS = {
+        lecture_focused: [
+          { type: 'intro',        weight: 10, names: { ja: 'オリエンテーション・目的共有', 'pt-BR': 'Orientação e Objetivos', es: 'Orientación y Objetivos' } },
+          { type: 'lecture',      weight: 45, names: { ja: '講義①：基礎理論と枠組み', 'pt-BR': 'Exposição 1: Conceitos Básicos', es: 'Exposición 1: Fundamentos' } },
+          { type: 'break',        weight: 10, names: { ja: '休憩', 'pt-BR': 'Intervalo', es: 'Pausa' } },
+          { type: 'lecture',      weight: 35, names: { ja: '講義②：応用知識とポイント', 'pt-BR': 'Exposição 2: Aplicações', es: 'Exposición 2: Aplicaciones' } },
+          { type: 'individual',   weight: 15, names: { ja: '理解確認ワーク・質疑応答', 'pt-BR': 'Verificação e Perguntas', es: 'Verificación y Preguntas' } },
+          { type: 'reflection',   weight: 10, names: { ja: 'まとめ・振り返り', 'pt-BR': 'Síntese e Reflexão', es: 'Cierre y Reflexión' } }
+        ],
+        exercise_focused: [
+          { type: 'intro',        weight: 10, names: { ja: '導入・到達目標の確認', 'pt-BR': 'Introdução e Metas', es: 'Introducción y Metas' } },
+          { type: 'lecture',      weight: 20, names: { ja: '手順・スキルの解説', 'pt-BR': 'Explicação de Métodos', es: 'Explicación de Métodos' } },
+          { type: 'individual',   weight: 35, names: { ja: '個人演習①：基本スキルの実践', 'pt-BR': 'Exercício Individual 1', es: 'Ejercicio Individual 1' } },
+          { type: 'break',        weight: 10, names: { ja: '休憩', 'pt-BR': 'Intervalo', es: 'Pausa' } },
+          { type: 'individual',   weight: 30, names: { ja: '個人演習②：応用課題', 'pt-BR': 'Exercício Individual 2', es: 'Ejercicio Individual 2' } },
+          { type: 'presentation', weight: 15, names: { ja: 'ペア共有・フィードバック', 'pt-BR': 'Partilha e Feedback', es: 'Intercambio y Retroalimentación' } },
+          { type: 'reflection',   weight: 15, names: { ja: '自己評価・振り返り', 'pt-BR': 'Autoavaliação e Reflexão', es: 'Autoevaluación y Reflexión' } }
+        ],
+        collaborative: [
+          { type: 'intro',        weight: 15, names: { ja: '導入・アイスブレイク', 'pt-BR': 'Introdução e Quebra-gelo', es: 'Introducción y Rompehielos' } },
+          { type: 'lecture',      weight: 20, names: { ja: 'ミニ講義：テーマの視点整理', 'pt-BR': 'Miniexposição: Contexto', es: 'Miniexposición: Contexto' } },
+          { type: 'group',        weight: 35, names: { ja: 'グループワーク①：課題探索', 'pt-BR': 'Trabalho em Grupo 1: Exploração', es: 'Trabajo en Grupo 1: Exploración' } },
+          { type: 'break',        weight: 10, names: { ja: '休憩・予備時間', 'pt-BR': 'Intervalo / Margem', es: 'Pausa / Margen' } },
+          { type: 'group',        weight: 30, names: { ja: 'グループワーク②：解決策の検討', 'pt-BR': 'Trabalho em Grupo 2: Soluções', es: 'Trabajo en Grupo 2: Soluciones' } },
+          { type: 'presentation', weight: 25, names: { ja: '全体発表・相互コメント', 'pt-BR': 'Apresentação e Comentários', es: 'Presentación y Comentarios' } },
+          { type: 'reflection',   weight: 15, names: { ja: '学びの振り返り・アクション宣言', 'pt-BR': 'Reflexão e Plano de Ação', es: 'Reflexión y Plan de Acción' } }
+        ],
+        case_study: [
+          { type: 'intro',        weight: 10, names: { ja: '導入・事例検討の進め方', 'pt-BR': 'Introdução ao Estudo de Caso', es: 'Introducción al Estudio de Caso' } },
+          { type: 'individual',   weight: 25, names: { ja: '個人読み込み・論点整理', 'pt-BR': 'Leitura Individual e Análise', es: 'Lectura Individual y Análisis' } },
+          { type: 'group',        weight: 40, names: { ja: 'グループ討議：原因と対応策', 'pt-BR': 'Discussão em Grupo: Causas e Ações', es: 'Discusión en Grupo: Causas y Acciones' } },
+          { type: 'break',        weight: 10, names: { ja: '休憩', 'pt-BR': 'Intervalo', es: 'Pausa' } },
+          { type: 'presentation', weight: 30, names: { ja: '討議結果の発表・全体議論', 'pt-BR': 'Apresentação e Debate Geral', es: 'Presentación y Debate General' } },
+          { type: 'lecture',      weight: 15, names: { ja: '講師解説・理論との接続', 'pt-BR': 'Síntese Teórica do Facilitador', es: 'Síntesis Teórica del Facilitador' } },
+          { type: 'reflection',   weight: 15, names: { ja: '自職場への応用振り返り', 'pt-BR': 'Reflexão para Aplicação Prática', es: 'Reflexión para Aplicación Práctica' } }
+        ],
+        experiential: [
+          { type: 'intro',        weight: 15, names: { ja: '導入・安心安全な場づくり', 'pt-BR': 'Introdução e Acordo de Grupo', es: 'Introducción y Acuerdos' } },
+          { type: 'group',        weight: 45, names: { ja: '体験ワーク・シミュレーション', 'pt-BR': 'Vivência / Simulação Prática', es: 'Experiencia / Simulación Práctica' } },
+          { type: 'break',        weight: 10, names: { ja: '休憩', 'pt-BR': 'Intervalo', es: 'Pausa' } },
+          { type: 'reflection',   weight: 25, names: { ja: '体験の言語化・省察', 'pt-BR': 'Processamento da Experiência', es: 'Procesamiento de la Experiencia' } },
+          { type: 'lecture',      weight: 15, names: { ja: '概念化・フレームワークの提示', 'pt-BR': 'Conceitualização e Teoria', es: 'Conceptualización y Teoría' } },
+          { type: 'individual',   weight: 20, names: { ja: '実践計画の作成', 'pt-BR': 'Elaboração de Plano Prático', es: 'Elaboración de Plan Práctico' } },
+          { type: 'presentation', weight: 15, names: { ja: '共有・クロージング', 'pt-BR': 'Partilha e Encerramento', es: 'Puesta en Común y Cierre' } }
+        ]
+      };
+
+      /* ========================================================================
+         4. Application State & Storage
+         ======================================================================== */
+      const STORAGE_KEY = 'tpd_training_dashboard_v1';
+      let idCounter = 1;
+
+      function nextId() {
+        return 'act_' + Date.now() + '_' + (idCounter++);
+      }
+
+      const state = {
+        lang: 'ja',
+        title: '',
+        totalMinutes: 180,
+        startTime: '09:00',
+        pattern: 'collaborative',
+        activities: [],
+        exportTab: 'handover'
+      };
+
+      /**
+       * Generate activities from a preset scaled cleanly to totalMinutes (5-min increments)
+       */
+      function buildPresetActivities(patternKey, totalMins, lang) {
+        const template = PRESETS[patternKey];
+        if (!template) return [];
+        const totalWeight = template.reduce((sum, item) => sum + item.weight, 0);
+        const safeTotal = Math.max(15, Number(totalMins) || 180);
+
+        let allocated = 0;
+        const result = template.map((item, idx) => {
+          let mins;
+          if (idx === template.length - 1) {
+            mins = Math.max(5, safeTotal - allocated);
+          } else {
+            mins = Math.max(5, Math.round((safeTotal * (item.weight / totalWeight)) / 5) * 5);
+            allocated += mins;
+          }
+          return {
+            id: nextId(),
+            name: item.names[lang] || item.names.ja,
+            presetNames: item.names, // used to translate untouched preset names on language switch
+            customNameEdited: false,
+            type: item.type,
+            minutes: mins,
+            locked: false,
+            objective: ''
+          };
+        });
+
+        // Adjust if rounding pushed total slightly over
+        const sum = result.reduce((s, a) => s + a.minutes, 0);
+        const diff = sum - safeTotal;
+        if (diff !== 0 && result.length > 0) {
+          // Find largest activity to absorb small rounding diff
+          let largestIdx = 0;
+          result.forEach((a, i) => {
+            if (a.minutes > result[largestIdx].minutes) largestIdx = i;
+          });
+          if (result[largestIdx].minutes - diff >= 5) {
+            result[largestIdx].minutes -= diff;
+          }
+        }
+        return result;
+      }
+
+      /* ========================================================================
+         5. Time & Calculation Utilities
+         ======================================================================== */
+      function parseTimeToMinutes(timeStr) {
+        const parts = (timeStr || '09:00').split(':');
+        const h = parseInt(parts[0], 10) || 0;
+        const m = parseInt(parts[1], 10) || 0;
+        return h * 60 + m;
+      }
+
+      function formatMinutesToTime(totalMins) {
+        const normalized = ((totalMins % 1440) + 1440) % 1440;
+        const h = Math.floor(normalized / 60);
+        const m = normalized % 60;
+        return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
+      }
+
+      function computeSchedule() {
+        const startM = parseTimeToMinutes(state.startTime);
+        let cursor = startM;
+        const items = state.activities.map((act, index) => {
+          const dur = Math.max(0, Number(act.minutes) || 0);
+          const itemStart = cursor;
+          const itemEnd = cursor + dur;
+          cursor = itemEnd;
+          return {
+            ...act,
+            order: index + 1,
+            minutes: dur,
+            startStr: formatMinutesToTime(itemStart),
+            endStr: formatMinutesToTime(itemEnd)
+          };
+        });
+
+        const totalTarget = Math.max(1, Number(state.totalMinutes) || 1);
+        const allocated = items.reduce((s, a) => s + a.minutes, 0);
+        const diff = totalTarget - allocated; // >0 remaining, <0 overtime
+        const participatoryMins = items.reduce((s, a) => {
+          const cat = CATEGORY_MAP[a.type];
+          return s + (cat && cat.participatory ? a.minutes : 0);
+        }, 0);
+        const participatoryPct = allocated > 0 ? Math.round((participatoryMins / allocated) * 100) : 0;
+
+        return {
+          items,
+          startM,
+          plannedEndStr: formatMinutesToTime(startM + totalTarget),
+          actualEndStr: formatMinutesToTime(cursor),
+          totalTarget,
+          allocated,
+          remaining: diff > 0 ? diff : 0,
+          overtime: diff < 0 ? Math.abs(diff) : 0,
+          participatoryMins,
+          participatoryPct
+        };
+      }
+
+      function escapeHtml(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      /* ========================================================================
+         6. UI Helpers (Toast & Custom Confirm Modal)
+         ======================================================================== */
+      function showToast(message, isError = false) {
+        const container = document.getElementById('toast-container');
+        const el = document.createElement('div');
+        el.className = 'toast' + (isError ? ' is-error' : '');
+        el.textContent = message;
+        container.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = '0';
+          el.style.transition = 'opacity 0.25s';
+          setTimeout(() => el.remove(), 260);
+        }, 2800);
+      }
+
+      let pendingModalConfirm = null;
+      function openConfirmModal(title, message, onConfirm) {
+        const t = I18N[state.lang];
+        document.getElementById('modal-title').textContent = title;
+        document.getElementById('modal-message').textContent = message;
+        document.getElementById('modal-cancel').textContent = t.modalCancel;
+        document.getElementById('modal-ok').textContent = t.modalOk;
+        pendingModalConfirm = onConfirm;
+        document.getElementById('confirm-modal').classList.add('open');
+      }
+
+      function closeConfirmModal() {
+        document.getElementById('confirm-modal').classList.remove('open');
+        pendingModalConfirm = null;
+      }
+
+      /* ========================================================================
+         7. Rendering Functions
+         ======================================================================== */
+      function renderStaticLabels() {
+        const t = I18N[state.lang];
+        document.documentElement.lang = state.lang;
+        document.title = `${t.appTitle}｜${t.appSubtitle}`;
+
+        document.getElementById('ui-app-title').textContent = t.appTitle;
+        document.getElementById('ui-app-subtitle').textContent = t.appSubtitle;
+        document.getElementById('training-title').placeholder = t.titlePlaceholder;
+        document.getElementById('btn-save').textContent = t.btnSave;
+        document.getElementById('btn-load').textContent = t.btnLoad;
+        document.getElementById('btn-reset').textContent = t.btnReset;
+
+        document.getElementById('ui-sec-basic').textContent = t.secBasic;
+        document.getElementById('ui-lbl-total-mins').textContent = t.lblTotalMins;
+        document.getElementById('ui-unit-mins-1').textContent = t.unitMin;
+        document.getElementById('ui-lbl-start-time').textContent = t.lblStartTime;
+        document.getElementById('ui-lbl-end-time').textContent = t.lblEndTime;
+        document.getElementById('ui-lbl-pattern').textContent = t.lblPattern;
+        document.getElementById('ui-preset-notice').textContent = t.presetNotice;
+
+        document.getElementById('ui-kpi-total-lbl').textContent = t.kpiTotalLbl;
+        document.getElementById('ui-kpi-alloc-lbl').textContent = t.kpiAllocLbl;
+        document.getElementById('ui-kpi-part-lbl').textContent = t.kpiPartLbl;
+        document.getElementById('kpi-part-sub').textContent = t.kpiPartSub;
+
+        document.getElementById('ui-sec-timeline').textContent = t.secTimeline;
+        document.getElementById('ui-sec-activities').textContent = t.secActivities;
+        document.getElementById('btn-add-activity').textContent = t.btnAddActivity;
+
+        document.getElementById('ui-sec-donut').textContent = t.secDonut;
+        document.getElementById('ui-sec-checkpoints').textContent = t.secCheckpoints;
+        document.getElementById('ui-edu-note').textContent = t.eduNote;
+
+        document.getElementById('ui-sec-table').textContent = t.secTable;
+        document.getElementById('ui-table-hint').textContent = t.tableHint;
+        document.getElementById('th-start').textContent = t.thStart;
+        document.getElementById('th-end').textContent = t.thEnd;
+        document.getElementById('th-duration').textContent = t.thDuration;
+        document.getElementById('th-name').textContent = t.thName;
+        document.getElementById('th-type').textContent = t.thType;
+        document.getElementById('th-objective').textContent = t.thObjective;
+
+        document.getElementById('ui-sec-export').textContent = t.secExport;
+        document.getElementById('tab-handover').textContent = t.tabHandover;
+        document.getElementById('tab-markdown').textContent = t.tabMarkdown;
+        document.getElementById('tab-csv').textContent = t.tabCsv;
+        document.getElementById('btn-copy-export').textContent = t.btnCopy;
+        document.getElementById('btn-download-export').textContent = t.btnDownload;
+
+        // Header navigation labels
+        document.getElementById('nav-basic').textContent = t.secBasic;
+        document.getElementById('nav-timeline').textContent = t.secTimeline;
+        document.getElementById('nav-activities').textContent = t.secActivities;
+        document.getElementById('nav-donut').textContent = t.secDonut;
+        document.getElementById('nav-checkpoints').textContent = t.secCheckpoints;
+        document.getElementById('nav-table').textContent = t.secTable;
+        document.getElementById('nav-export').textContent = t.secExport;
+
+        // Populate Pattern Select
+        const patSelect = document.getElementById('pattern-select');
+        const patKeys = ['lecture_focused', 'exercise_focused', 'collaborative', 'case_study', 'experiential', 'custom'];
+        patSelect.innerHTML = patKeys.map(k =>
+          `<option value="${k}" ${state.pattern === k ? 'selected' : ''}>${escapeHtml(t.patterns[k])}</option>`
+        ).join('');
+      }
+
+      /**
+       * Render E: Activity Editor List (Full render on add/remove/reorder/preset/lang change)
+       */
+      function renderActivityList() {
+        const t = I18N[state.lang];
+        const sched = computeSchedule();
+        const container = document.getElementById('activity-list');
+        document.getElementById('activities-count-badge').textContent = t.countUnit(state.activities.length);
+
+        const sliderMax = Math.max(120, Math.min(360, state.totalMinutes));
+
+        container.innerHTML = sched.items.map((act, idx) => {
+          const cat = CATEGORY_MAP[act.type] || CATEGORIES[0];
+          const optionsHtml = CATEGORIES.map(c =>
+            `<option value="${c.id}" ${c.id === act.type ? 'selected' : ''}>${escapeHtml(t.categories[c.id])}</option>`
+          ).join('');
+
+          return `
+            <div class="activity-item ${act.locked ? 'is-locked-card' : ''}" data-id="${act.id}" style="border-left-color: ${cat.color};">
+              <div class="activity-top-row">
+                <span class="activity-order-badge">#${idx + 1}</span>
+                <input type="text" class="activity-name-input" data-field="name" value="${escapeHtml(act.name)}" aria-label="${escapeHtml(t.thName)}">
+                <select class="activity-type-select" data-field="type" aria-label="${escapeHtml(t.thType)}">
+                  ${optionsHtml}
+                </select>
+                <div class="activity-actions">
+                  <button type="button" class="btn-icon ${act.locked ? 'is-locked' : ''}" data-action="lock" title="${escapeHtml(t.lockTitle)}" aria-pressed="${act.locked}">
+                    ${act.locked
+                      ? '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>'
+                      : '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>'
+                    }
+                  </button>
+                  <button type="button" class="btn-icon" data-action="up" title="${escapeHtml(t.moveUpTitle)}" ${idx === 0 ? 'disabled' : ''}>
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="18 15 12 9 6 15"/></svg>
+                  </button>
+                  <button type="button" class="btn-icon" data-action="down" title="${escapeHtml(t.moveDownTitle)}" ${idx === sched.items.length - 1 ? 'disabled' : ''}>
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+                  </button>
+                  <button type="button" class="btn-icon btn-delete" data-action="delete" title="${escapeHtml(t.deleteTitle)}">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+                  </button>
+                </div>
+              </div>
+              <div class="activity-bottom-row">
+                <span class="activity-time-tag" data-role="time-tag">${act.startStr} - ${act.endStr}</span>
+                <div class="slider-wrap">
+                  <input type="range" class="activity-slider" data-field="slider"
+                    min="0" max="${sliderMax}" step="5" value="${Math.min(act.minutes, sliderMax)}"
+                    style="accent-color: ${cat.color};" ${act.locked ? 'disabled' : ''} aria-label="${escapeHtml(t.thDuration)}">
+                </div>
+                <div class="activity-mins-wrap">
+                  <input type="number" class="activity-mins-input" data-field="minutes"
+                    min="0" max="1440" step="1" value="${act.minutes}" ${act.locked ? 'disabled' : ''} aria-label="${escapeHtml(t.thDuration)}">
+                  <span class="mins-unit">${t.unitMin}</span>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      /**
+       * Render H: Program Table (Full render on structural change / lang change)
+       */
+      function renderProgramTable() {
+        const t = I18N[state.lang];
+        const sched = computeSchedule();
+        const tbody = document.getElementById('program-tbody');
+        const tfoot = document.getElementById('program-tfoot');
+
+        tbody.innerHTML = sched.items.map(act => {
+          const cat = CATEGORY_MAP[act.type] || CATEGORIES[0];
+          return `
+            <tr data-row-id="${act.id}">
+              <td data-cell="start" style="font-family:var(--font-mono); white-space:nowrap;">${act.startStr}</td>
+              <td data-cell="end" style="font-family:var(--font-mono); white-space:nowrap;">${act.endStr}</td>
+              <td data-cell="duration" style="font-weight:600; white-space:nowrap;">${act.minutes}${t.unitMin}</td>
+              <td data-cell="name" style="font-weight:600;">${escapeHtml(act.name)}</td>
+              <td data-cell="type">
+                <span class="type-pill">
+                  <span class="type-pill-dot" style="background:${cat.color};"></span>
+                  <span>${escapeHtml(t.categories[act.type])}</span>
+                </span>
+              </td>
+              <td>
+                <input type="text" class="objective-input" data-obj-id="${act.id}"
+                  value="${escapeHtml(act.objective)}" placeholder="${escapeHtml(t.objectivePlaceholder)}">
+              </td>
+            </tr>
+          `;
+        }).join('');
+
+        tfoot.innerHTML = `
+          <tr>
+            <td style="font-family:var(--font-mono);">${state.startTime}</td>
+            <td style="font-family:var(--font-mono);" id="tfoot-end">${sched.actualEndStr}</td>
+            <td id="tfoot-total">${sched.allocated}${t.unitMin}</td>
+            <td colspan="3" id="tfoot-status">${t.tableTotal} (${sched.allocated} / ${sched.totalTarget}${t.unitMin})</td>
+          </tr>
+        `;
+      }
+
+      /**
+       * Live visual updates without destroying focused inputs (KPI, Timeline, Donut, Checkpoints, Table cells, Export)
+       */
+      function updateVisuals() {
+        const t = I18N[state.lang];
+        const sched = computeSchedule();
+
+        // 1. End time in Basic Settings
+        document.getElementById('end-time-value').textContent = sched.plannedEndStr;
+        const actualEl = document.getElementById('end-time-actual');
+        if (sched.overtime > 0 || sched.remaining > 0) {
+          actualEl.textContent = `${t.actualEndPrefix}${sched.actualEndStr}`;
+        } else {
+          actualEl.textContent = '';
+        }
+
+        // 2. KPI Cards
+        const th = Math.floor(sched.totalTarget / 60);
+        const tm = sched.totalTarget % 60;
+        document.getElementById('kpi-total-val').textContent = `${sched.totalTarget}${t.unitMin}`;
+        document.getElementById('kpi-total-sub').textContent = t.unitHourMin(th, tm);
+
+        const allocPct = Math.round((sched.allocated / sched.totalTarget) * 100);
+        document.getElementById('kpi-alloc-val').textContent = `${sched.allocated}${t.unitMin}`;
+        document.getElementById('kpi-alloc-sub').textContent = `${allocPct}%`;
+
+        const remCard = document.getElementById('kpi-rem-card');
+        const remLbl = document.getElementById('kpi-rem-lbl');
+        const remVal = document.getElementById('kpi-rem-val');
+        const remSub = document.getElementById('kpi-rem-sub');
+
+        if (sched.overtime > 0) {
+          remCard.classList.add('is-over');
+          remLbl.textContent = t.kpiOverLbl;
+          remVal.textContent = `+${sched.overtime}${t.unitMin}`;
+          remSub.textContent = t.kpiOverSub;
+        } else {
+          remCard.classList.remove('is-over');
+          remLbl.textContent = t.kpiRemLbl;
+          remVal.textContent = `${sched.remaining}${t.unitMin}`;
+          remSub.textContent = sched.remaining === 0 ? t.kpiExactSub : t.kpiRemSub;
+        }
+
+        document.getElementById('kpi-part-val').textContent = `${sched.participatoryPct}%`;
+
+        // 3. Timeline
+        renderTimeline(sched, t);
+
+        // 4. Activity card time tags (sync without re-rendering inputs)
+        sched.items.forEach(act => {
+          const card = document.querySelector(`.activity-item[data-id="${act.id}"]`);
+          if (card) {
+            const tag = card.querySelector('[data-role="time-tag"]');
+            if (tag) tag.textContent = `${act.startStr} - ${act.endStr}`;
+          }
+          // Sync Table row cells without touching objective input
+          const row = document.querySelector(`tr[data-row-id="${act.id}"]`);
+          if (row) {
+            const cat = CATEGORY_MAP[act.type] || CATEGORIES[0];
+            row.querySelector('[data-cell="start"]').textContent = act.startStr;
+            row.querySelector('[data-cell="end"]').textContent = act.endStr;
+            row.querySelector('[data-cell="duration"]').textContent = `${act.minutes}${t.unitMin}`;
+            row.querySelector('[data-cell="name"]').textContent = act.name;
+            row.querySelector('[data-cell="type"]').innerHTML = `
+              <span class="type-pill">
+                <span class="type-pill-dot" style="background:${cat.color};"></span>
+                <span>${escapeHtml(t.categories[act.type])}</span>
+              </span>
+            `;
+          }
+        });
+
+        const tfootEnd = document.getElementById('tfoot-end');
+        if (tfootEnd) {
+          tfootEnd.textContent = sched.actualEndStr;
+          document.getElementById('tfoot-total').textContent = `${sched.allocated}${t.unitMin}`;
+          document.getElementById('tfoot-status').textContent = `${t.tableTotal} (${sched.allocated} / ${sched.totalTarget}${t.unitMin})`;
+        }
+
+        // 5. Donut Chart
+        renderDonut(sched, t);
+
+        // 6. Checkpoints
+        renderCheckpoints(sched, t);
+
+        // 7. Export Output
+        renderExportOutput(sched, t);
+      }
+
+      /**
+       * Render D: Horizontal Stacked Timeline
+       */
+      function renderTimeline(sched, t) {
+        const bar = document.getElementById('timeline-bar');
+        const scale = document.getElementById('timeline-scale');
+        const alertEl = document.getElementById('timeline-alert');
+
+        document.getElementById('timeline-range-badge').textContent = `${state.startTime} - ${sched.plannedEndStr}`;
+        document.getElementById('tl-start-label').textContent = state.startTime;
+        document.getElementById('tl-end-label').textContent = sched.overtime > 0
+          ? `${sched.plannedEndStr} (${t.overtime} → ${sched.actualEndStr})`
+          : sched.plannedEndStr;
+
+        const baseTotal = Math.max(sched.totalTarget, sched.allocated, 1);
+        let html = '';
+        let accum = 0;
+
+        sched.items.forEach(act => {
+          if (act.minutes <= 0) return;
+          const cat = CATEGORY_MAP[act.type] || CATEGORIES[0];
+          const pct = (act.minutes / baseTotal) * 100;
+          const isOverSeg = (accum + act.minutes) > sched.totalTarget;
+          accum += act.minutes;
+          // 活動名はバー内に表示せず、幅が十分な場合のみ所要時間をシンプルに表示
+          const label = pct >= 5 ? `${act.minutes}${t.unitMin}` : '';
+          html += `
+            <div class="timeline-segment is-clickable ${isOverSeg ? 'is-over-segment' : ''}"
+              role="button" tabindex="0"
+              data-act-id="${act.id}"
+              data-tip-title="#${act.order} ${escapeHtml(act.name)}"
+              data-tip-type="${escapeHtml(t.categories[act.type])}"
+              data-tip-time="${act.startStr} - ${act.endStr} (${act.minutes}${t.unitMin})"
+              data-tip-color="${cat.color}"
+              style="width:${pct}%; background-color:${cat.color};"
+              aria-label="${escapeHtml(`#${act.order} ${act.name} ${act.startStr}-${act.endStr} ${act.minutes}${t.unitMin}`)}">${escapeHtml(label)}</div>
+          `;
+        });
+
+        if (sched.remaining > 0) {
+          const pct = (sched.remaining / baseTotal) * 100;
+          const label = pct >= 6 ? `${sched.remaining}${t.unitMin}` : '';
+          html += `
+            <div class="timeline-segment is-unallocated"
+              data-tip-title="${escapeHtml(t.unallocated)}"
+              data-tip-type=""
+              data-tip-time="${sched.remaining}${t.unitMin}"
+              data-tip-color="#94a3b8"
+              style="width:${pct}%;">${escapeHtml(label)}</div>
+          `;
+        }
+
+        bar.innerHTML = html;
+
+        // Scale markers (0%, 25%, 50%, 75%, 100% of baseTotal)
+        const marks = [0, 0.25, 0.5, 0.75, 1];
+        scale.innerHTML = marks.map(ratio => {
+          const m = Math.round(baseTotal * ratio);
+          return `<span>${formatMinutesToTime(sched.startM + m)}</span>`;
+        }).join('');
+
+        // Alert banner
+        alertEl.className = 'timeline-alert';
+        if (sched.overtime > 0) {
+          alertEl.classList.add('show-over');
+          alertEl.textContent = t.tlOverAlert(sched.overtime);
+        } else if (sched.remaining > 0) {
+          alertEl.classList.add('show-unallocated');
+          alertEl.textContent = t.tlUnallocInfo(sched.remaining);
+        } else {
+          alertEl.textContent = '';
+        }
+      }
+
+      /**
+       * Render F: SVG Donut Chart & Legend
+       */
+      function renderDonut(sched, t) {
+        const svg = document.getElementById('donut-svg');
+        const legend = document.getElementById('donut-legend');
+        const centerVal = document.getElementById('donut-center-val');
+        const centerLbl = document.getElementById('donut-center-lbl');
+        const badge = document.getElementById('donut-status-badge');
+
+        // Aggregate minutes by category
+        const totals = {};
+        CATEGORIES.forEach(c => { totals[c.id] = 0; });
+        sched.items.forEach(a => {
+          if (totals[a.type] !== undefined) totals[a.type] += a.minutes;
+        });
+
+        const segments = [];
+        CATEGORIES.forEach(c => {
+          if (totals[c.id] > 0) {
+            segments.push({
+              id: c.id,
+              label: t.categories[c.id],
+              minutes: totals[c.id],
+              color: c.color
+            });
+          }
+        });
+
+        // Distinguish unallocated vs overtime cleanly
+        let denominator = sched.totalTarget;
+        if (sched.remaining > 0) {
+          segments.push({
+            id: '_unallocated',
+            label: t.unallocated,
+            minutes: sched.remaining,
+            color: '#cbd5e1'
+          });
+          badge.textContent = t.donutUnallocBadge(sched.remaining);
+          badge.style.background = '#edf2f7';
+          badge.style.color = '#475569';
+        } else if (sched.overtime > 0) {
+          denominator = sched.allocated;
+          badge.textContent = t.donutOverBadge(sched.overtime);
+          badge.style.background = '#fef2f2';
+          badge.style.color = '#dc2626';
+        } else {
+          badge.textContent = t.donutBalancedBadge;
+          badge.style.background = '#f0fdfa';
+          badge.style.color = '#0d9488';
+        }
+
+        const radius = 66;
+        const circumference = 2 * Math.PI * radius;
+        let offset = 0;
+
+        let circlesHtml = `<circle cx="90" cy="90" r="${radius}" fill="none" stroke="#e2e8f0" stroke-width="26"></circle>`;
+        if (denominator > 0) {
+          segments.forEach(seg => {
+            const frac = seg.minutes / denominator;
+            const dash = frac * circumference;
+            circlesHtml += `
+              <circle cx="90" cy="90" r="${radius}" fill="none"
+                stroke="${seg.color}" stroke-width="26"
+                stroke-dasharray="${dash} ${circumference - dash}"
+                stroke-dashoffset="${-offset}">
+                <title>${escapeHtml(seg.label)}: ${seg.minutes}${t.unitMin} (${Math.round(frac * 100)}%)</title>
+              </circle>
+            `;
+            offset += dash;
+          });
+        }
+        svg.innerHTML = circlesHtml;
+
+        if (sched.overtime > 0) {
+          centerVal.textContent = `+${sched.overtime}${t.unitMin}`;
+          centerVal.classList.add('is-over');
+          centerLbl.textContent = t.overtime;
+        } else {
+          centerVal.textContent = `${sched.allocated}${t.unitMin}`;
+          centerVal.classList.remove('is-over');
+          centerLbl.textContent = t.donutAllocated;
+        }
+
+        // Legend
+        legend.innerHTML = segments.map(seg => {
+          const pct = denominator > 0 ? Math.round((seg.minutes / denominator) * 100) : 0;
+          return `
+            <div class="legend-item">
+              <div class="legend-left">
+                <span class="legend-dot" style="background-color:${seg.color};"></span>
+                <span class="legend-name">${escapeHtml(seg.label)}</span>
+              </div>
+              <span class="legend-val">${seg.minutes}${t.unitMin} (${pct}%)</span>
+            </div>
+          `;
+        }).join('');
+      }
+
+      /**
+       * Render G: Educational Reflection Checkpoints (Objective warnings + Non-prescriptive prompts)
+       */
+      function renderCheckpoints(sched, t) {
+        const container = document.getElementById('checkpoints-list');
+        const cp = t.checkpoints;
+        const messages = [];
+
+        // 1. Objective warnings
+        if (sched.items.length === 0) {
+          messages.push({ type: 'warn', text: cp.noActivities });
+        }
+        if (sched.overtime > 0) {
+          messages.push({ type: 'danger', text: cp.overtime(sched.overtime) });
+        } else if (sched.remaining > 0) {
+          messages.push({ type: 'warn', text: cp.unallocated(sched.remaining) });
+        }
+
+        // 2. Educational prompts (never judging right/wrong or scoring)
+        if (sched.allocated > 0) {
+          const byType = {};
+          sched.items.forEach(a => { byType[a.type] = (byType[a.type] || 0) + a.minutes; });
+
+          const lectureRatio = (byType.lecture || 0) / sched.allocated;
+          if (lectureRatio >= 0.5) {
+            messages.push({ type: 'prompt', text: cp.highLecture });
+          }
+
+          if (!byType.reflection) {
+            messages.push({ type: 'prompt', text: cp.noReflection });
+          }
+
+          if (sched.totalTarget >= 90 && !byType.break) {
+            messages.push({ type: 'prompt', text: cp.noBreakLong });
+          }
+
+          if (!byType.intro) {
+            messages.push({ type: 'prompt', text: cp.noIntro });
+          }
+
+          const hasWork = (byType.individual || 0) + (byType.group || 0) > 0;
+          if (hasWork && !byType.presentation) {
+            messages.push({ type: 'prompt', text: cp.noPresentation });
+          }
+
+          messages.push({ type: 'prompt', text: cp.generalGoal });
+        }
+
+        const icons = {
+          danger: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>',
+          warn: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>',
+          prompt: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>'
+        };
+
+        container.innerHTML = messages.map(m => `
+          <div class="checkpoint-box type-${m.type}">
+            <span class="checkpoint-icon">${icons[m.type]}</span>
+            <span>${escapeHtml(m.text)}</span>
+          </div>
+        `).join('');
+      }
+
+      /**
+       * Render I: Data Export (Handover Text / Markdown / CSV)
+       */
+      function renderExportOutput(sched, t) {
+        const el = t.exportLabels;
+        const title = state.title.trim() || t.untitled;
+        let out = '';
+
+        const diffText = sched.overtime > 0
+          ? el.diffOver(sched.overtime)
+          : (sched.remaining > 0 ? el.diffRem(sched.remaining) : el.diffExact);
+
+        if (state.exportTab === 'handover') {
+          const catTotals = {};
+          sched.items.forEach(a => { catTotals[a.type] = (catTotals[a.type] || 0) + a.minutes; });
+          const compLines = CATEGORIES
+            .filter(c => catTotals[c.id] > 0)
+            .map(c => {
+              const pct = sched.allocated > 0 ? Math.round((catTotals[c.id] / sched.allocated) * 100) : 0;
+              return `  - ${t.categories[c.id]}: ${catTotals[c.id]}${t.unitMin} (${pct}%)`;
+            }).join('\n');
+
+          const actLines = sched.items.map(a => {
+            const obj = a.objective.trim() || el.objectiveNone;
+            return `${a.order}. [${a.startStr}-${a.endStr} / ${a.minutes}${t.unitMin}] ${a.name} (${t.categories[a.type]})\n   - ${t.thObjective}: ${obj}`;
+          }).join('\n');
+
+          out = [
+            el.handoverHeader,
+            `${el.title}: ${title}`,
+            `${el.totalTime}: ${sched.totalTarget}${t.unitMin}`,
+            `${el.schedule}: ${state.startTime} - ${sched.plannedEndStr}`,
+            `${el.allocatedTime}: ${sched.allocated}${t.unitMin}`,
+            `${el.timeDiff}: ${diffText}`,
+            `${el.participatoryRatio}: ${sched.participatoryPct}%`,
+            '',
+            `[${el.composition}]`,
+            compLines || '  -',
+            '',
+            `[${el.programOrder}]`,
+            actLines || '-'
+          ].join('\n');
+        } else if (state.exportTab === 'markdown') {
+          const rows = sched.items.map(a =>
+            `| ${a.startStr} | ${a.endStr} | ${a.minutes}${t.unitMin} | ${a.name.replace(/\|/g, '\\|')} | ${t.categories[a.type]} | ${(a.objective || '').replace(/\|/g, '\\|')} |`
+          ).join('\n');
+
+          out = [
+            `# ${title}`,
+            '',
+            `- **${el.totalTime}**: ${sched.totalTarget}${t.unitMin} (${state.startTime} - ${sched.plannedEndStr})`,
+            `- **${el.allocatedTime}**: ${sched.allocated}${t.unitMin} (${diffText})`,
+            `- **${el.participatoryRatio}**: ${sched.participatoryPct}%`,
+            '',
+            `| ${t.thStart} | ${t.thEnd} | ${t.thDuration} | ${t.thName} | ${t.thType} | ${t.thObjective} |`,
+            `| --- | --- | ---: | --- | --- | --- |`,
+            rows
+          ].join('\n');
+        } else if (state.exportTab === 'csv') {
+          const csvEscape = (v) => `"${String(v || '').replace(/"/g, '""')}"`;
+          const header = [t.thStart, t.thEnd, t.thDuration, t.thName, t.thType, t.thObjective].map(csvEscape).join(',');
+          const rows = sched.items.map(a => [
+            a.startStr,
+            a.endStr,
+            a.minutes,
+            a.name,
+            t.categories[a.type],
+            a.objective
+          ].map(csvEscape).join(','));
+          out = [header, ...rows].join('\n');
+        }
+
+        document.getElementById('export-output').value = out;
+      }
+
+      function renderAll() {
+        document.getElementById('training-title').value = state.title;
+        document.getElementById('total-minutes').value = state.totalMinutes;
+        document.getElementById('start-time').value = state.startTime;
+        document.getElementById('lang-select').value = state.lang;
+
+        renderStaticLabels();
+        renderActivityList();
+        renderProgramTable();
+        updateVisuals();
+      }
+
+      /* ========================================================================
+         8. Save / Load / Reset / Clipboard / Download
+         ======================================================================== */
+      function saveToStorage() {
+        try {
+          const payload = {
+            lang: state.lang,
+            title: state.title,
+            totalMinutes: state.totalMinutes,
+            startTime: state.startTime,
+            pattern: state.pattern,
+            activities: state.activities
+          };
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+          showToast(I18N[state.lang].toastSaved);
+        } catch (err) {
+          showToast(String(err), true);
+        }
+      }
+
+      function loadFromStorage(silent = false) {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) {
+            if (!silent) showToast(I18N[state.lang].toastNoSave, true);
+            return false;
+          }
+          const data = JSON.parse(raw);
+          if (data.lang && I18N[data.lang]) state.lang = data.lang;
+          state.title = typeof data.title === 'string' ? data.title : '';
+          state.totalMinutes = Number(data.totalMinutes) > 0 ? Number(data.totalMinutes) : 180;
+          state.startTime = data.startTime || '09:00';
+          state.pattern = data.pattern || 'custom';
+          state.activities = Array.isArray(data.activities) ? data.activities.map(a => ({
+            id: a.id || nextId(),
+            name: a.name || '',
+            presetNames: a.presetNames || null,
+            customNameEdited: Boolean(a.customNameEdited),
+            type: CATEGORY_MAP[a.type] ? a.type : 'other',
+            minutes: Math.max(0, Number(a.minutes) || 0),
+            locked: Boolean(a.locked),
+            objective: a.objective || ''
+          })) : [];
+
+          renderAll();
+          if (!silent) showToast(I18N[state.lang].toastLoaded);
+          return true;
+        } catch (err) {
+          if (!silent) showToast(I18N[state.lang].toastNoSave, true);
+          return false;
+        }
+      }
+
+      function resetState() {
+        state.title = '';
+        state.totalMinutes = 180;
+        state.startTime = '09:00';
+        state.pattern = 'collaborative';
+        state.activities = buildPresetActivities('collaborative', 180, state.lang);
+        renderAll();
+        showToast(I18N[state.lang].toastReset);
+      }
+
+      function copyExportText() {
+        const textarea = document.getElementById('export-output');
+        textarea.select();
+        textarea.setSelectionRange(0, textarea.value.length);
+        try {
+          const ok = document.execCommand('copy');
+          if (ok) {
+            showToast(I18N[state.lang].toastCopied);
+          } else {
+            showToast(I18N[state.lang].toastCopyFail, true);
+          }
+        } catch (e) {
+          showToast(I18N[state.lang].toastCopyFail, true);
+        }
+      }
+
+      function downloadExportFile() {
+        const content = document.getElementById('export-output').value;
+        const safeName = (state.title.trim() || 'training_program').replace(/[\\/:*?"<>|]/g, '_');
+        let ext = 'txt';
+        let mime = 'text/plain;charset=utf-8';
+        let body = content;
+
+        if (state.exportTab === 'markdown') {
+          ext = 'md';
+          mime = 'text/markdown;charset=utf-8';
+        } else if (state.exportTab === 'csv') {
+          ext = 'csv';
+          mime = 'text/csv;charset=utf-8';
+          body = '\uFEFF' + content; // UTF-8 BOM for Excel compatibility
+        }
+
+        const blob = new Blob([body], { type: mime });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${safeName}.${ext}`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast(I18N[state.lang].toastDownloaded);
+      }
+
+      /* ========================================================================
+         9. Event Bindings
+         ======================================================================== */
+      function bindEvents() {
+        // Header inputs & buttons
+        document.getElementById('training-title').addEventListener('input', (e) => {
+          state.title = e.target.value;
+          updateVisuals();
+        });
+
+        // Header section navigation (smooth scroll accounting for sticky header height)
+        const headerNav = document.getElementById('header-nav');
+        headerNav.addEventListener('click', (e) => {
+          const link = e.target.closest('.header-nav-link');
+          if (!link) return;
+          const targetId = link.getAttribute('href');
+          const targetEl = targetId ? document.querySelector(targetId) : null;
+          if (!targetEl) return;
+
+          e.preventDefault();
+          const headerEl = document.querySelector('.app-header');
+          const headerHeight = headerEl ? headerEl.offsetHeight : 0;
+          const top = targetEl.getBoundingClientRect().top + window.scrollY - headerHeight - 14;
+          window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+
+          headerNav.querySelectorAll('.header-nav-link').forEach(el => el.classList.remove('is-active'));
+          link.classList.add('is-active');
+        });
+
+        document.getElementById('lang-select').addEventListener('change', (e) => {
+          state.lang = e.target.value;
+          // Translate untouched preset activity names
+          state.activities.forEach(a => {
+            if (!a.customNameEdited && a.presetNames && a.presetNames[state.lang]) {
+              a.name = a.presetNames[state.lang];
+            }
+          });
+          renderAll();
+        });
+
+        document.getElementById('btn-save').addEventListener('click', saveToStorage);
+        document.getElementById('btn-load').addEventListener('click', () => loadFromStorage(false));
+        document.getElementById('btn-reset').addEventListener('click', () => {
+          const t = I18N[state.lang];
+          openConfirmModal(t.modalConfirmTitle, t.modalResetMsg, resetState);
+        });
+
+        // Modal controls
+        document.getElementById('modal-cancel').addEventListener('click', closeConfirmModal);
+        document.getElementById('modal-ok').addEventListener('click', () => {
+          const cb = pendingModalConfirm;
+          closeConfirmModal();
+          if (typeof cb === 'function') cb();
+        });
+        document.getElementById('confirm-modal').addEventListener('click', (e) => {
+          if (e.target.id === 'confirm-modal') closeConfirmModal();
+        });
+
+        // Basic settings
+        document.getElementById('total-minutes').addEventListener('input', (e) => {
+          const val = parseInt(e.target.value, 10);
+          if (!isNaN(val) && val > 0) {
+            state.totalMinutes = Math.min(1440, val);
+            // Update slider max values smoothly
+            const newMax = Math.max(120, Math.min(360, state.totalMinutes));
+            document.querySelectorAll('.activity-slider').forEach(sl => { sl.max = newMax; });
+            updateVisuals();
+          }
+        });
+
+        document.getElementById('quick-mins-group').addEventListener('click', (e) => {
+          const btn = e.target.closest('.chip-btn');
+          if (!btn) return;
+          const mins = parseInt(btn.dataset.mins, 10);
+          if (!isNaN(mins)) {
+            state.totalMinutes = mins;
+            document.getElementById('total-minutes').value = mins;
+            const newMax = Math.max(120, Math.min(360, state.totalMinutes));
+            document.querySelectorAll('.activity-slider').forEach(sl => { sl.max = newMax; });
+            updateVisuals();
+          }
+        });
+
+        document.getElementById('start-time').addEventListener('input', (e) => {
+          state.startTime = e.target.value || '09:00';
+          updateVisuals();
+        });
+
+        document.getElementById('pattern-select').addEventListener('change', (e) => {
+          state.pattern = e.target.value;
+          if (state.pattern !== 'custom') {
+            state.activities = buildPresetActivities(state.pattern, state.totalMinutes, state.lang);
+            renderActivityList();
+            renderProgramTable();
+            updateVisuals();
+          }
+        });
+
+        // Activity List (Delegated events)
+        const actList = document.getElementById('activity-list');
+
+        actList.addEventListener('input', (e) => {
+          const card = e.target.closest('.activity-item');
+          if (!card) return;
+          const act = state.activities.find(a => a.id === card.dataset.id);
+          if (!act) return;
+
+          const field = e.target.dataset.field;
+          if (field === 'name') {
+            act.name = e.target.value;
+            act.customNameEdited = true;
+            updateVisuals();
+          } else if (field === 'slider') {
+            const val = parseInt(e.target.value, 10) || 0;
+            act.minutes = val;
+            const numInput = card.querySelector('[data-field="minutes"]');
+            if (numInput) numInput.value = val;
+            markCustomPattern();
+            updateVisuals();
+          } else if (field === 'minutes') {
+            const val = Math.max(0, parseInt(e.target.value, 10) || 0);
+            act.minutes = val;
+            const slider = card.querySelector('[data-field="slider"]');
+            if (slider) slider.value = Math.min(val, parseInt(slider.max, 10));
+            markCustomPattern();
+            updateVisuals();
+          }
+        });
+
+        actList.addEventListener('change', (e) => {
+          const card = e.target.closest('.activity-item');
+          if (!card) return;
+          const act = state.activities.find(a => a.id === card.dataset.id);
+          if (!act) return;
+
+          if (e.target.dataset.field === 'type') {
+            act.type = e.target.value;
+            const cat = CATEGORY_MAP[act.type] || CATEGORIES[0];
+            card.style.borderLeftColor = cat.color;
+            const slider = card.querySelector('[data-field="slider"]');
+            if (slider) slider.style.accentColor = cat.color;
+            markCustomPattern();
+            updateVisuals();
+          }
+        });
+
+        actList.addEventListener('click', (e) => {
+          const btn = e.target.closest('[data-action]');
+          if (!btn) return;
+          const card = btn.closest('.activity-item');
+          if (!card) return;
+          const idx = state.activities.findIndex(a => a.id === card.dataset.id);
+          if (idx === -1) return;
+
+          const action = btn.dataset.action;
+          if (action === 'lock') {
+            state.activities[idx].locked = !state.activities[idx].locked;
+            renderActivityList();
+            updateVisuals();
+          } else if (action === 'up' && idx > 0) {
+            const tmp = state.activities[idx - 1];
+            state.activities[idx - 1] = state.activities[idx];
+            state.activities[idx] = tmp;
+            markCustomPattern();
+            renderActivityList();
+            renderProgramTable();
+            updateVisuals();
+          } else if (action === 'down' && idx < state.activities.length - 1) {
+            const tmp = state.activities[idx + 1];
+            state.activities[idx + 1] = state.activities[idx];
+            state.activities[idx] = tmp;
+            markCustomPattern();
+            renderActivityList();
+            renderProgramTable();
+            updateVisuals();
+          } else if (action === 'delete') {
+            state.activities.splice(idx, 1);
+            markCustomPattern();
+            renderActivityList();
+            renderProgramTable();
+            updateVisuals();
+          }
+        });
+
+        // Add Activity button
+        document.getElementById('btn-add-activity').addEventListener('click', () => {
+          const t = I18N[state.lang];
+          state.activities.push({
+            id: nextId(),
+            name: `${t.newActivityName} ${state.activities.length + 1}`,
+            presetNames: null,
+            customNameEdited: true,
+            type: 'group',
+            minutes: 15,
+            locked: false,
+            objective: ''
+          });
+          markCustomPattern();
+          renderActivityList();
+          renderProgramTable();
+          updateVisuals();
+        });
+
+        // Program Table objective input (delegated)
+        document.getElementById('program-tbody').addEventListener('input', (e) => {
+          const id = e.target.dataset.objId;
+          if (!id) return;
+          const act = state.activities.find(a => a.id === id);
+          if (act) {
+            act.objective = e.target.value;
+            renderExportOutput(computeSchedule(), I18N[state.lang]);
+          }
+        });
+
+        // Export tabs & buttons
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            state.exportTab = btn.dataset.tab;
+            renderExportOutput(computeSchedule(), I18N[state.lang]);
+          });
+        });
+
+        document.getElementById('btn-copy-export').addEventListener('click', copyExportText);
+        document.getElementById('btn-download-export').addEventListener('click', downloadExportFile);
+
+        // Timeline hover popup & click-to-jump to activity card
+        const tlBar = document.getElementById('timeline-bar');
+        const tlTooltip = document.getElementById('timeline-tooltip');
+        let highlightTimer = null;
+
+        function positionTooltip(clientX, clientY) {
+          const pad = 12;
+          const rect = tlTooltip.getBoundingClientRect();
+          let left = clientX - rect.width / 2;
+          left = Math.max(pad, Math.min(window.innerWidth - rect.width - pad, left));
+          let top = clientY - rect.height - 14;
+          if (top < pad) {
+            top = clientY + 18;
+          }
+          tlTooltip.style.left = `${left}px`;
+          tlTooltip.style.top = `${top}px`;
+        }
+
+        function showSegmentTooltip(seg, x, y) {
+          const t = I18N[state.lang];
+          const title = seg.dataset.tipTitle || '';
+          const type = seg.dataset.tipType || '';
+          const time = seg.dataset.tipTime || '';
+          const color = seg.dataset.tipColor || '#94a3b8';
+          const isClickable = seg.classList.contains('is-clickable');
+
+          tlTooltip.innerHTML = `
+            <div class="tl-tip-header">
+              <span class="tl-tip-dot" style="background:${color};"></span>
+              <span>${escapeHtml(title)}</span>
+            </div>
+            <div class="tl-tip-meta">
+              ${type ? `<span>${escapeHtml(type)}</span>` : ''}
+              <span>${escapeHtml(time)}</span>
+            </div>
+            ${isClickable ? `<div class="tl-tip-hint">${escapeHtml(t.tlClickHint)}</div>` : ''}
+          `;
+          tlTooltip.classList.add('visible');
+          tlTooltip.setAttribute('aria-hidden', 'false');
+          positionTooltip(x, y);
+        }
+
+        function hideSegmentTooltip() {
+          tlTooltip.classList.remove('visible');
+          tlTooltip.setAttribute('aria-hidden', 'true');
+        }
+
+        function jumpToActivityCard(actId) {
+          if (!actId) return;
+          const card = document.querySelector(`.activity-item[data-id="${actId}"]`);
+          if (!card) return;
+          card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          document.querySelectorAll('.activity-item.is-highlighted').forEach(el => el.classList.remove('is-highlighted'));
+          card.classList.add('is-highlighted');
+          if (highlightTimer) clearTimeout(highlightTimer);
+          highlightTimer = setTimeout(() => {
+            card.classList.remove('is-highlighted');
+          }, 1800);
+        }
+
+        tlBar.addEventListener('mousemove', (e) => {
+          const seg = e.target.closest('.timeline-segment');
+          if (!seg) {
+            hideSegmentTooltip();
+            return;
+          }
+          showSegmentTooltip(seg, e.clientX, e.clientY);
+        });
+
+        tlBar.addEventListener('mouseleave', hideSegmentTooltip);
+
+        tlBar.addEventListener('focusin', (e) => {
+          const seg = e.target.closest('.timeline-segment');
+          if (!seg) return;
+          const r = seg.getBoundingClientRect();
+          showSegmentTooltip(seg, r.left + r.width / 2, r.top);
+        });
+
+        tlBar.addEventListener('focusout', hideSegmentTooltip);
+
+        tlBar.addEventListener('click', (e) => {
+          const seg = e.target.closest('.timeline-segment.is-clickable');
+          if (!seg) return;
+          hideSegmentTooltip();
+          jumpToActivityCard(seg.dataset.actId);
+        });
+
+        tlBar.addEventListener('keydown', (e) => {
+          if (e.key !== 'Enter' && e.key !== ' ') return;
+          const seg = e.target.closest('.timeline-segment.is-clickable');
+          if (!seg) return;
+          e.preventDefault();
+          hideSegmentTooltip();
+          jumpToActivityCard(seg.dataset.actId);
+        });
+      }
+
+      function markCustomPattern() {
+        if (state.pattern !== 'custom') {
+          state.pattern = 'custom';
+          const patSelect = document.getElementById('pattern-select');
+          if (patSelect) patSelect.value = 'custom';
+        }
+      }
+
+      /* ========================================================================
+         10. Initialization
+         ======================================================================== */
+      function init() {
+        bindEvents();
+        // Load saved data silently if present; otherwise load default reference preset
+        const loaded = loadFromStorage(true);
+        if (!loaded) {
+          state.activities = buildPresetActivities('collaborative', state.totalMinutes, state.lang);
+          renderAll();
+        }
+      }
+
+      /* ========================================================================
+         11. Facilitator Timer (counts down each activity in order)
+         ======================================================================== */
+      const TIMER_T = {
+        ja: { btn: '⏱ タイマー', start: '開始', pause: '一時停止', resume: '再開', next: '次: ', none: '（最後の活動）', empty: '活動がありません', done: '終了', unit: '分', prog: (i, n) => `${i} / ${n}`, end: '終了しました', over: '時間になりました: ' },
+        'pt-BR': { btn: '⏱ Timer', start: 'Iniciar', pause: 'Pausar', resume: 'Retomar', next: 'Próxima: ', none: '(última atividade)', empty: 'Sem atividades', done: 'Fim', unit: 'min', prog: (i, n) => `${i} / ${n}`, end: 'Concluído', over: 'Tempo esgotado: ' },
+        es: { btn: '⏱ Temporizador', start: 'Iniciar', pause: 'Pausar', resume: 'Reanudar', next: 'Siguiente: ', none: '(última actividad)', empty: 'Sin actividades', done: 'Fin', unit: 'min', prog: (i, n) => `${i} / ${n}`, end: 'Finalizado', over: 'Tiempo agotado: ' }
+      };
+      const timer = { open: false, index: 0, remaining: 0, running: false, handle: null, endAt: 0, audio: null, win: window, pip: null };
+
+      function tt() { return TIMER_T[state.lang] || TIMER_T.ja; }
+      function timerActs() { return state.activities.filter(a => (Number(a.minutes) || 0) > 0); }
+      function fmtClock(sec) {
+        const s = Math.abs(sec);
+        return (sec < 0 ? '-' : '') + String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+      }
+      function timerBeep() {
+        try {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (!Ctx) return;
+          timer.audio = timer.audio || new Ctx();
+          [0, 0.25, 0.5].forEach(d => {
+            const o = timer.audio.createOscillator();
+            const g = timer.audio.createGain();
+            o.frequency.value = 880;
+            g.gain.value = 0.15;
+            o.connect(g); g.connect(timer.audio.destination);
+            o.start(timer.audio.currentTime + d);
+            o.stop(timer.audio.currentTime + d + 0.15);
+          });
+        } catch (e) { /* audio unavailable */ }
+      }
+      function timerLoad(index) {
+        const acts = timerActs();
+        timer.index = Math.min(Math.max(0, index), Math.max(0, acts.length - 1));
+        timer.remaining = acts.length ? Math.round(Number(acts[timer.index].minutes) * 60) : 0;
+        timerStop();
+        timerRender();
+      }
+      function timerStop() {
+        timer.running = false;
+        if (timer.handle) { timer.win.clearInterval(timer.handle); timer.handle = null; }
+      }
+      function timerTick() {
+        const left = Math.round((timer.endAt - Date.now()) / 1000);
+        if (left !== timer.remaining) {
+          const crossed = timer.remaining > 0 && left <= 0;
+          timer.remaining = left;
+          if (crossed) {
+            timerBeep();
+            const acts = timerActs();
+            showToast(tt().over + (acts[timer.index] ? acts[timer.index].name : ''));
+          }
+          timerRender();
+        }
+      }
+      function timerToggle() {
+        if (!timerActs().length) return;
+        if (timer.running) { timerStop(); }
+        else {
+          timer.running = true;
+          timer.endAt = Date.now() + timer.remaining * 1000;
+          timer.handle = timer.win.setInterval(timerTick, 250);
+          if (timer.audio && timer.audio.state === 'suspended') timer.audio.resume();
+        }
+        timerRender();
+      }
+      function timerRender() {
+        const t = tt();
+        const acts = timerActs();
+        const cur = acts[timer.index];
+        document.getElementById('btn-timer').textContent = t.btn;
+        document.getElementById('timer-name').textContent = cur ? cur.name : t.empty;
+        document.getElementById('timer-progress-label').textContent = acts.length ? t.prog(timer.index + 1, acts.length) : '';
+        const clock = document.getElementById('timer-clock');
+        clock.textContent = fmtClock(timer.remaining);
+        clock.classList.toggle('is-over', timer.remaining < 0);
+        const total = cur ? Number(cur.minutes) * 60 : 0;
+        const pct = total ? Math.min(100, Math.max(0, ((total - timer.remaining) / total) * 100)) : 0;
+        document.getElementById('timer-bar-fill').style.width = pct + '%';
+        const nxt = acts[timer.index + 1];
+        document.getElementById('timer-next').textContent = cur ? t.next + (nxt ? `${nxt.name} (${nxt.minutes}${t.unit})` : t.none) : '';
+        const started = total && timer.remaining !== total;
+        document.getElementById('timer-toggle').textContent = timer.running ? t.pause : (started ? t.resume : t.start);
+      }
+      function timerOpen(open) {
+        timer.open = open;
+        document.getElementById('timer-panel').classList.toggle('is-open', open);
+        document.getElementById('btn-timer').setAttribute('aria-expanded', String(open));
+        if (open && !timer.running) timerLoad(timer.index);
+      }
+      function timerSelect(id) {
+        const idx = timerActs().findIndex(a => a.id === id);
+        if (idx < 0) { showToast(tt().empty, true); return; }
+        timerOpen(true);
+        timerLoad(idx);
+        document.querySelectorAll('.timer-selected').forEach(el => el.classList.remove('timer-selected'));
+        document.querySelectorAll(`[data-id="${id}"], [data-row-id="${id}"]`).forEach(el => el.classList.add('timer-selected'));
+      }
+
+      // Detach the timer into a Document Picture-in-Picture window (always on top of other apps, e.g. PowerPoint)
+      async function timerDetach() {
+        const panel = document.getElementById('timer-panel');
+        if (timer.pip) { timer.pip.focus(); return; }
+        if (!('documentPictureInPicture' in window)) {
+          showToast('この機能は Chrome / Edge（116以降）で利用できます', true);
+          return;
+        }
+        try {
+          const pip = await window.documentPictureInPicture.requestWindow({ width: 320, height: 280 });
+          const wasRunning = timer.running;
+          timerStop();
+          [...document.querySelectorAll('style, link[rel="stylesheet"]')].forEach(n => pip.document.head.appendChild(n.cloneNode(true)));
+          pip.document.body.style.margin = '0';
+          pip.document.body.style.background = getComputedStyle(document.body).backgroundColor;
+          pip.document.body.appendChild(panel);
+          panel.classList.add('is-detached');
+          timer.pip = pip;
+          timer.win = pip;
+          if (wasRunning) { timer.running = true; timer.handle = pip.setInterval(timerTick, 250); timer.endAt = Date.now() + timer.remaining * 1000; }
+          pip.addEventListener('pagehide', () => {
+            const was = timer.running;
+            timerStop();
+            panel.classList.remove('is-detached');
+            document.body.appendChild(panel);
+            timer.pip = null;
+            timer.win = window;
+            if (was) { timer.running = true; timer.endAt = Date.now() + timer.remaining * 1000; timer.handle = window.setInterval(timerTick, 250); }
+            timerRender();
+          });
+          timerRender();
+        } catch (e) {
+          showToast('別ウィンドウを開けませんでした', true);
+        }
+      }
+
+      function bindTimer() {
+        document.getElementById('btn-timer').addEventListener('click', () => timerOpen(!timer.open));
+        document.getElementById('timer-close').addEventListener('click', () => {
+          if (timer.pip) timer.pip.close();
+          timerOpen(false);
+        });
+        document.getElementById('timer-detach').addEventListener('click', timerDetach);
+        // Selecting a program (activity card or table row) sets the timer to its duration
+        const pick = (e, sel, attr) => {
+          if (e.target.closest('input, select, textarea, button, a')) return;
+          const el = e.target.closest(sel);
+          if (el) timerSelect(el.getAttribute(attr));
+        };
+        document.getElementById('activity-list').addEventListener('click', e => pick(e, '.activity-item', 'data-id'));
+        document.getElementById('program-tbody').addEventListener('click', e => pick(e, 'tr', 'data-row-id'));
+        document.getElementById('timer-toggle').addEventListener('click', timerToggle);
+        document.getElementById('timer-reset').addEventListener('click', () => timerLoad(timer.index));
+        document.getElementById('timer-skip').addEventListener('click', () => timerLoad(timer.index + 1));
+        document.getElementById('timer-prev').addEventListener('click', () => timerLoad(timer.index - 1));
+        document.getElementById('lang-select').addEventListener('change', () => setTimeout(timerRender, 0));
+        timerRender();
+      }
+      bindTimer();
+
+      init();
+    })();
+  </script>
+</body>
+</html>
